@@ -1,411 +1,2392 @@
--- ============================================================================
--- منصة الأشغال والمقاولات - تهيئة قاعدة البيانات والصلاحيات والأمان (RLS)
--- ============================================================================
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة الأشغال والمقاولات</title>
+  <!-- Google Fonts: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Cairo', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              50: '#fffbeb',
+              100: '#fef3c7',
+              500: '#f59e0b',
+              600: '#d97706',
+              700: '#b45309',
+              900: '#78350f',
+            },
+            slatex: {
+              850: '#162032',
+              900: '#0f172a',
+              950: '#090e1a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Supabase JS v2 CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 left-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+  <!-- Mobile Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-40 hidden lg:hidden"></div>
+  <!-- Sidebar -->
+  <aside id="sidebar" class="fixed lg:sticky top-0 right-0 z-50 h-screen w-72 bg-slatex-900 text-slate-100 flex flex-col shadow-2xl transform translate-x-full lg:translate-x-0 transition-transform duration-300 ease-in-out shrink-0">
+    <!-- Brand -->
+    <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-slate-950 flex items-center justify-center font-extrabold shadow-lg shadow-amber-500/20 shrink-0">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 id="sidebar-title" class="font-bold text-sm leading-tight truncate">منصة الأشغال والمقاولات</h1>
+          <p id="sidebar-subtitle" class="text-[11px] text-slate-400 truncate mt-0.5">خدمات المقاولات والبناء</p>
+        </div>
+      </div>
+      <button onclick="toggleSidebar(false)" class="lg:hidden text-slate-400 hover:text-white p-1" aria-label="إغلاق القائمة">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <!-- Navigation -->
+    <nav class="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-6">
+      <!-- Public Section -->
+      <div>
+        <div class="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">بوابة الزوار والعملاء</div>
+        <div class="space-y-1">
+          <button data-nav="home" onclick="navigate('home')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+            <span>الرئيسية والاعتماد</span>
+          </button>
+          <button data-nav="request" onclick="navigate('request')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+            <span>تقديم طلب خدمة</span>
+          </button>
+          <button data-nav="track" onclick="navigate('track')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" /></svg>
+            <span>متابعة طلب برمز التحقق</span>
+          </button>
+          <button data-nav="gallery" onclick="navigate('gallery')" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+            <span>معرض المشاريع</span>
+          </button>
+          <button id="nav-my-requests" data-nav="my-requests" onclick="navigate('my-requests')" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" /></svg>
+            <span>طلباتي المسجلة</span>
+          </button>
+        </div>
+      </div>
+      <!-- Admin / Collaborator Section -->
+      <div id="admin-nav-group" class="hidden">
+        <div class="px-3 mb-2 text-[11px] font-bold uppercase tracking-wider text-amber-400">لوحة الإدارة والتحكم</div>
+        <div class="space-y-1">
+          <button id="nav-admin-requests" data-nav="admin-requests" onclick="navigate('admin-requests')" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>إدارة الطلبات</span>
+          </button>
+          <button id="nav-admin-gallery" data-nav="admin-gallery" onclick="navigate('admin-gallery')" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+            <span>إدارة المعرض</span>
+          </button>
+          <button id="nav-admin-finance" data-nav="admin-finance" onclick="navigate('admin-finance')" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
+            <span>المالية ووسائل الدفع</span>
+          </button>
+          <button id="nav-admin-team" data-nav="admin-team" onclick="navigate('admin-team')" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
+            <span>المتعاونون والصلاحيات</span>
+          </button>
+          <button id="nav-admin-company" data-nav="admin-company" onclick="navigate('admin-company')" class="nav-btn hidden w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-colors text-slate-200 hover:bg-slate-800">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            <span>إعدادات الشركة والاعتماد</span>
+          </button>
+        </div>
+      </div>
+    </nav>
+    <!-- Sidebar Footer: Supabase Config & Auth -->
+    <div class="p-3 border-t border-slate-800 space-y-2.5 bg-slatex-950/60">
+      <!-- Connection Badge -->
+      <button onclick="openConnectionModal()" class="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 text-xs transition-colors border border-slate-700/70">
+        <span class="flex items-center gap-2">
+          <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-slate-400"></span>
+          <span id="conn-label" class="text-slate-200 font-medium">غير متصل بـ Supabase</span>
+        </span>
+        <span class="text-amber-400 font-semibold">إعداد</span>
+      </button>
+      <!-- Auth Box -->
+      <div id="sidebar-auth-guest">
+        <button onclick="openAuthModal('login')" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm transition-colors flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" /></svg>
+          <span>تسجيل الدخول / حساب جديد</span>
+        </button>
+      </div>
+      <div id="sidebar-auth-user" class="hidden p-2.5 rounded-xl bg-slate-800/60 border border-slate-700/60 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p id="auth-user-email" class="text-xs font-semibold text-white truncate"></p>
+            <span id="auth-user-role" class="inline-block mt-1 px-2 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300"></span>
+          </div>
+          <button onclick="logoutUser()" title="تسجيل الخروج" class="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/20 transition-colors shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <!-- Main Workspace -->
+  <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3 min-w-0">
+        <button onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100" aria-label="فتح القائمة">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" /></svg>
+        </button>
+        <h2 id="page-heading" class="text-base sm:text-lg font-bold text-slate-900 truncate">الرئيسية والاعتماد</h2>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button onclick="refreshCurrentView()" title="تحديث البيانات" class="p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" /></svg>
+        </button>
+        <button onclick="navigate('request')" class="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" /></svg>
+          <span>طلب جديد</span>
+        </button>
+      </div>
+    </header>
+    <!-- Missing Config Alert Banner -->
+    <div id="config-warning-banner" class="hidden mx-4 lg:mx-8 mt-4 p-4 rounded-2xl bg-amber-50 border border-amber-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div class="flex items-start gap-3">
+        <svg class="w-6 h-6 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+        <div>
+          <p class="font-bold text-amber-900 text-sm">لم يتم ربط قاعدة بيانات Supabase بعد</p>
+          <p class="text-xs text-amber-800 mt-0.5">يرجى إدخال رابط المشروع (Project URL) ومفتاح (Anon Key) لتفعيل إرسال الطلبات والبيانات.</p>
+        </div>
+      </div>
+      <button onclick="openConnectionModal()" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shrink-0 transition-colors"> إعداد الاتصال الآن </button>
+    </div>
+    <!-- Suspended Account Banner -->
+    <div id="suspended-banner" class="hidden mx-4 lg:mx-8 mt-4 p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-sm font-semibold"> تنبيه: حسابك موقوف حالياً أو غير مفعل. يرجى التواصل مع إدارة المنصة. </div>
+    <!-- Views Container -->
+    <main class="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto space-y-8">
+      <!-- VIEW: HOME -->
+      <section id="view-home" class="app-view fade-in space-y-8">
+        <!-- Hero -->
+        <div class="relative overflow-hidden rounded-3xl bg-gradient-to-bl from-slatex-900 via-slate-900 to-slate-800 text-white p-6 sm:p-10 shadow-xl">
+          <div class="relative z-10 max-w-3xl space-y-5">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs font-bold">
+              <span class="w-2 h-2 rounded-full bg-amber-400"></span> منصة معتمدة للأشغال العامة والمقاولات
+            </span>
+            <h2 id="hero-title" class="text-2xl sm:text-4xl font-extrabold leading-snug">منصة الأشغال والمقاولات</h2>
+            <p id="hero-subtitle" class="text-slate-300 text-sm sm:text-base leading-relaxed"> ننفذ مشاريع البناء، الترميم، التهيئة، والبنية التحتية وفق أعلى معايير الجودة والالتزام بالآجال. </p>
+            <div class="flex flex-wrap gap-3 pt-2">
+              <button onclick="navigate('request')" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm transition-all shadow-lg shadow-amber-500/20"> تقديم طلب مشروع جديد </button>
+              <button onclick="navigate('track')" class="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm backdrop-blur-xs border border-white/15 transition-all"> متابعة حالة طلب والدفع </button>
+              <button onclick="navigate('gallery')" class="px-6 py-3 rounded-xl bg-transparent hover:bg-white/10 text-slate-200 font-semibold text-sm border border-slate-600 transition-all"> استعراض معرض الأعمال </button>
+            </div>
+          </div>
+          <div class="hidden md:block absolute -left-12 -bottom-12 w-72 h-72 rounded-full bg-amber-500/10 blur-3xl"></div>
+        </div>
+        <!-- Company Accreditation & Contact Cards -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
+                </span> الاعتماد الرسمي والتعريف القانوني
+              </h3>
+              <span id="company-reg-badge" class="px-3 py-1 rounded-full bg-slate-100 text-slate-700 text-xs font-bold">رقم التسجيل: غير محدد</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500 mb-1">البريد الإلكتروني الرسمي</p>
+                <p id="company-email-display" class="font-semibold text-slate-800 break-all">—</p>
+              </div>
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500 mb-1">رقم الهاتف الرسمي</p>
+                <p id="company-phone-display" class="font-semibold text-slate-800 dir-ltr text-right">—</p>
+              </div>
+            </div>
+            <div id="company-accreditation-links" class="flex flex-wrap gap-3 pt-1"></div>
+          </div>
+          <!-- External Links Card -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+            <h3 class="text-lg font-bold text-slate-900">روابط وقنوات رسمية</h3>
+            <div id="company-external-links-list" class="space-y-2.5 text-sm">
+              <p class="text-slate-400 text-xs">لا توجد روابط خارجية مضافة حالياً.</p>
+            </div>
+          </div>
+        </div>
+        <!-- Home Featured Gallery -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-lg font-bold text-slate-900">أحدث المشاريع المنفذة</h3>
+            <button onclick="navigate('gallery')" class="text-xs font-bold text-amber-600 hover:text-amber-700">عرض المعرض بالكامل &larr;</button>
+          </div>
+          <div id="home-gallery-preview" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+        </div>
+      </section>
+      <!-- VIEW: SUBMIT REQUEST -->
+      <section id="view-request" class="app-view hidden fade-in max-w-3xl mx-auto space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">تقديم طلب خدمة / مقاولة جديد</h3>
+            <p class="text-sm text-slate-500 mt-1">املأ البيانات التالية بدقة، وسيتم توليد رمز متابعة خاص بك فور إرسال الطلب.</p>
+          </div>
+          <form id="submit-request-form" onsubmit="handleSubmitServiceRequest(event)" class="space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">الاسم الكامل أو اسم المؤسسة <span class="text-rose-500">*</span></label>
+                <input type="text" id="req-client-name" required placeholder="مثال: شركة البناء الحديث / أحمد محمد" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">الدولة والمدينة / الولاية <span class="text-rose-500">*</span></label>
+                <input type="text" id="req-country-city" required placeholder="مثال: الجزائر - وهران" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">نوع الأشغال المطلوبة <span class="text-rose-500">*</span></label>
+                <select id="req-work-type-select" onchange="syncWorkTypeInput()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm bg-white mb-2">
+                  <option value="بناء وتشييد">بناء وتشييد</option>
+                  <option value="ترميم وإعادة تأهيل">ترميم وإعادة تأهيل</option>
+                  <option value="تشطيبات وديكور">تشطيبات وديكور</option>
+                  <option value="أشغال كهربائية وسباكة">أشغال كهربائية وسباكة</option>
+                  <option value="طرق وشبكات وبنية تحتية">طرق وشبكات وبنية تحتية</option>
+                  <option value="دراسة هندسية ومتابعة">دراسة هندسية ومتابعة</option>
+                  <option value="other">نوع آخر (تحديد يدوي)</option>
+                </select>
+                <input type="text" id="req-work-type" required value="بناء وتشييد" placeholder="حدد نوع الأشغال" class="hidden w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 outline-none text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم الهاتف للتواصل <span class="text-rose-500">*</span></label>
+                <input type="tel" id="req-phone" required placeholder="مثال: +213 550 00 00 00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">تفاصيل المشروع والموقع والمساحة التقريبية <span class="text-rose-500">*</span></label>
+              <textarea id="req-details" rows="4" required placeholder="اشرح طبيعة العمل المطلوب، المساحة، والمدة المقترحة..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm"></textarea>
+            </div>
+            <button type="submit" id="btn-submit-request" class="w-full sm:w-auto px-8 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm transition-colors"> إرسال الطلب والحصول على رمز المتابعة </button>
+          </form>
+          <!-- Generated Verification Code Card -->
+          <div id="request-success-box" class="hidden p-6 rounded-2xl bg-emerald-50 border border-emerald-300 space-y-4">
+            <div class="flex items-start gap-3">
+              <div class="w-10 h-10 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>
+              </div>
+              <div>
+                <h4 class="font-bold text-emerald-950 text-base">تم استلام طلبك بنجاح!</h4>
+                <p class="text-xs text-emerald-800 mt-1">يرجى الاحتفاظ برمز المتابعة التالي للتحقق من حالة الطلب والوصول إلى رابط الدفع عند تفعيله:</p>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 bg-white p-4 rounded-xl border border-emerald-200">
+              <code id="generated-verification-code" class="flex-1 text-lg sm:text-xl font-extrabold tracking-widest text-slate-900 select-all text-center sm:text-right"></code>
+              <div class="flex gap-2">
+                <button type="button" onclick="copyVerificationCode()" class="px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">نسخ الرمز</button>
+                <button type="button" onclick="goTrackWithCode()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">متابعة الطلب</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <!-- VIEW: TRACK REQUEST -->
+      <section id="view-track" class="app-view hidden fade-in max-w-3xl mx-auto space-y-6">
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">التحقق من حالة الطلب والدفع</h3>
+            <p class="text-sm text-slate-500 mt-1">أدخل رمز المتابعة (Verification Code) الذي حصلت عليه عند إرسال الطلب.</p>
+          </div>
+          <form onsubmit="handleVerifyRequest(event)" class="flex flex-col sm:flex-row gap-3">
+            <input type="text" id="track-code-input" required placeholder="أدخل رمز المتابعة هنا..." class="flex-1 px-4 py-3 rounded-xl border border-slate-300 focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 outline-none text-sm font-mono tracking-wider" />
+            <button type="submit" id="btn-verify-request" class="px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm transition-colors shrink-0"> فحص الطلب </button>
+          </form>
+          <div id="track-result-box" class="hidden border-t border-slate-200 pt-6 space-y-5"></div>
+        </div>
+      </section>
+      <!-- VIEW: PUBLIC GALLERY -->
+      <section id="view-gallery" class="app-view hidden fade-in space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">معرض المشاريع والأعمال</h3>
+            <p class="text-sm text-slate-500 mt-1">نماذج موثقة من أعمالنا الميدانية والهندسية.</p>
+          </div>
+          <div id="gallery-category-filters" class="flex flex-wrap gap-2"></div>
+        </div>
+        <div id="public-gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
+      </section>
+      <!-- VIEW: MY REQUESTS (LOGGED IN CLIENT) -->
+      <section id="view-my-requests" class="app-view hidden fade-in space-y-6">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">طلباتي المسجلة</h3>
+            <p class="text-sm text-slate-500 mt-1">جميع الطلبات المرتبطة بحسابك الشخصي.</p>
+          </div>
+          <button onclick="loadMyRequests()" class="px-4 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold">تحديث</button>
+        </div>
+        <div id="my-requests-list" class="grid grid-cols-1 gap-4"></div>
+      </section>
+      <!-- VIEW: ADMIN REQUESTS -->
+      <section id="view-admin-requests" class="app-view hidden fade-in space-y-6">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">إدارة طلبات الخدمات</h3>
+            <p class="text-sm text-slate-500 mt-1">مراجعة الطلبات، إسناد المتعاونين، تحديد الميزانية ورابط الدفع.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <input type="text" id="admin-req-search" oninput="renderAdminRequests()" placeholder="بحث بالاسم، الرمز، الهاتف..." class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-amber-500" />
+            <select id="admin-req-filter" onchange="renderAdminRequests()" class="px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white outline-none focus:border-amber-500">
+              <option value="all">جميع الحالات</option>
+              <option value="pending">قيد الانتظار</option>
+              <option value="reviewing">قيد الدراسة</option>
+              <option value="in_progress">قيد التنفيذ</option>
+              <option value="completed">مكتمل</option>
+              <option value="cancelled">ملغي</option>
+            </select>
+          </div>
+        </div>
+        <div id="admin-req-stats" class="grid grid-cols-2 sm:grid-cols-5 gap-3"></div>
+        <div id="admin-requests-container" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"></div>
+      </section>
+      <!-- VIEW: ADMIN GALLERY -->
+      <section id="view-admin-gallery" class="app-view hidden fade-in space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">إدارة معرض المشاريع</h3>
+            <p class="text-sm text-slate-500 mt-1">رفع الصور إلى حاوية التخزين <code class="bg-slate-200 px-1.5 py-0.5 rounded text-xs">project-media</code> وإدارة ظهور المشاريع.</p>
+          </div>
+          <button onclick="openGalleryModal()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm">+ إضافة مشروع جديد</button>
+        </div>
+        <div id="admin-gallery-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+      <!-- VIEW: ADMIN FINANCE -->
+      <section id="view-admin-finance" class="app-view hidden fade-in space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">الإدارة المالية ووسائل الدفع</h3>
+            <p class="text-sm text-slate-500 mt-1">إدارة المعاملات المالية والبيانات الوصفية لبوابات الدفع المعتمدة.</p>
+          </div>
+          <div class="inline-flex rounded-xl bg-slate-200 p-1">
+            <button id="fin-tab-tx" onclick="switchFinanceTab('transactions')" class="px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs">المعاملات المالية</button>
+            <button id="fin-tab-pm" onclick="switchFinanceTab('methods')" class="px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900">وسائل الدفع الوصفية</button>
+          </div>
+        </div>
+        <!-- Security Note -->
+        <div class="p-3.5 rounded-xl bg-sky-50 border border-sky-200 text-sky-900 text-xs flex items-center gap-2.5">
+          <svg class="w-5 h-5 text-sky-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+          <span>ملاحظة أمنية: تخزن المنصة البيانات الوصفية فقط لوسائل الدفع (آخر 4 أرقام إن وجدت ومراجع البوابة)، ولا تطلب أو تخزن أرقام البطاقات الكاملة أو رموز CVV نهائياً.</span>
+        </div>
+        <!-- Transactions Panel -->
+        <div id="finance-panel-transactions" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <select id="tx-status-filter" onchange="renderTransactions()" class="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold outline-none">
+                <option value="all">كل حالات المعاملات</option>
+                <option value="draft">مسودة (draft)</option>
+                <option value="awaiting_payment">بانتظار الدفع</option>
+                <option value="pending_verification">قيد التحقق</option>
+                <option value="paid">مدفوعة</option>
+                <option value="failed">فاشلة</option>
+                <option value="refunded">مستردة</option>
+              </select>
+            </div>
+            <button id="btn-add-transaction" onclick="openTransactionModal()" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">+ إضافة معاملة مالية</button>
+          </div>
+          <div id="transactions-container" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"></div>
+        </div>
+        <!-- Payment Methods Panel -->
+        <div id="finance-panel-methods" class="hidden space-y-4">
+          <div class="flex justify-end">
+            <button id="btn-add-payment-method" onclick="openPaymentMethodModal()" class="hidden px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-xs">+ إضافة وسيلة دفع وصفية</button>
+          </div>
+          <div id="payment-methods-container" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </section>
+      <!-- VIEW: ADMIN TEAM -->
+      <section id="view-admin-team" class="app-view hidden fade-in space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h3 class="text-xl font-bold text-slate-900">إدارة المتعاونين والصلاحيات</h3>
+            <p class="text-sm text-slate-500 mt-1">دعوة أعضاء الفريق وتحديد المسميات الوظيفية والصلاحيات الدقيقة لكل متعاون.</p>
+          </div>
+          <button onclick="openCollaboratorModal()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm">+ إضافة / دعوة متعاون</button>
+        </div>
+        <div id="collaborators-container" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs"></div>
+        <!-- Profiles Overview (for Admin reference) -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
+          <h4 class="font-bold text-sm text-slate-800">سجل الملفات الشخصية (Profiles)</h4>
+          <div id="profiles-container" class="overflow-x-auto text-xs text-slate-600"></div>
+        </div>
+      </section>
+      <!-- VIEW: ADMIN COMPANY SETTINGS -->
+      <section id="view-admin-company" class="app-view hidden fade-in max-w-4xl space-y-6">
+        <div>
+          <h3 class="text-xl font-bold text-slate-900">إعدادات الشركة والاعتماد الرسمي</h3>
+          <p class="text-sm text-slate-500 mt-1">تحديث بيانات المنصة (السجل <code class="bg-slate-200 px-1 rounded">id = 1</code>) ورفع وثيقة الاعتماد إلى حاوية <code class="bg-slate-200 px-1 rounded">accreditations</code>.</p>
+        </div>
+        <form onsubmit="handleSaveCompanySettings(event)" class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">عنوان المنصة <span class="text-rose-500">*</span></label>
+              <input type="text" id="comp-title" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">العنوان الفرعي / الشعار</label>
+              <input type="text" id="comp-subtitle" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">رقم التسجيل / السجل التجاري</label>
+              <input type="text" id="comp-reg-number" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">البريد الإلكتروني الرسمي</label>
+              <input type="email" id="comp-email" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">الهاتف الرسمي</label>
+              <input type="text" id="comp-phone" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">رابط وثيقة الاعتماد (PDF / صورة)</label>
+              <div class="flex gap-2">
+                <input type="url" id="comp-accreditation-url" placeholder="https://..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+                <label class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0 flex items-center">
+                  <span>رفع ملف</span>
+                  <input type="file" accept="image/*,.pdf" onchange="handleBucketUpload(event, 'accreditations', 'comp-accreditation-url')" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1.5">رابط التحقق الرسمي العام</label>
+              <input type="url" id="comp-verification-url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+            </div>
+          </div>
+          <!-- Custom External Links JSONB -->
+          <div class="space-y-3 border-t border-slate-200 pt-5">
+            <div class="flex items-center justify-between">
+              <label class="text-xs font-bold text-slate-800">الروابط الخارجية المخصصة (custom_external_links)</label>
+              <button type="button" onclick="addCompanyExternalLinkRow()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">+ إضافة رابط</button>
+            </div>
+            <div id="comp-external-links-editor" class="space-y-2"></div>
+          </div>
+          <div class="pt-2">
+            <button type="submit" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm">حفظ إعدادات الشركة</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </div>
+  <!-- MODAL: SUPABASE CONNECTION -->
+  <div id="modal-connection" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">إعدادات الاتصال بـ Supabase</h3>
+        <button onclick="closeModal('modal-connection')" class="text-slate-400 hover:text-slate-700">&times;</button>
+      </div>
+      <form onsubmit="saveSupabaseConnection(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Project URL</label>
+          <input type="url" id="sb-url-input" required placeholder="https://xxxxx.supabase.co" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm dir-ltr text-left outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Supabase Anon Public Key</label>
+          <textarea id="sb-key-input" rows="3" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono dir-ltr text-left outline-none focus:border-amber-500"></textarea>
+        </div>
+        <p class="text-[11px] text-slate-500">يتم حفظ بيانات الاتصال محلياً في المتصفح (localStorage) فقط لسهولة التشغيل على GitHub Pages.</p>
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button type="button" onclick="clearSupabaseConnection()" class="px-3.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">مسح الإعدادات</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal('modal-connection')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">حفظ والاتصال</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: AUTH -->
+  <div id="modal-auth" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-center justify-between">
+        <h3 id="auth-modal-title" class="text-lg font-bold text-slate-900">تسجيل الدخول</h3>
+        <button onclick="closeModal('modal-auth')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <div class="flex rounded-xl bg-slate-100 p-1">
+        <button type="button" id="auth-tab-login" onclick="setAuthMode('login')" class="flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-xs text-slate-900">دخول</button>
+        <button type="button" id="auth-tab-signup" onclick="setAuthMode('signup')" class="flex-1 py-2 rounded-lg text-xs font-bold text-slate-600">حساب جديد</button>
+      </div>
+      <form onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
+          <input type="email" id="auth-email" required placeholder="name@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور</label>
+          <input type="password" id="auth-password" required minlength="6" placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:border-amber-500" />
+        </div>
+        <button type="submit" id="auth-submit-btn" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold text-sm">تسجيل الدخول</button>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: EDIT REQUEST -->
+  <div id="modal-edit-request" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5 my-8">
+      <div class="flex items-center justify-between">
+        <h3 class="text-lg font-bold text-slate-900">تحديث بيانات الطلب</h3>
+        <button onclick="closeModal('modal-edit-request')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSaveRequestUpdate(event)" class="space-y-4">
+        <input type="hidden" id="edit-req-id" />
+        <div id="edit-req-summary" class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1"></div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">حالة العمل (work_status)</label>
+            <select id="edit-req-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="pending">قيد الانتظار (pending)</option>
+              <option value="reviewing">قيد الدراسة (reviewing)</option>
+              <option value="in_progress">قيد التنفيذ (in_progress)</option>
+              <option value="completed">مكتمل (completed)</option>
+              <option value="cancelled">ملغي (cancelled)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الميزانية التقديرية (estimated_budget)</label>
+            <input type="number" step="0.01" id="edit-req-budget" placeholder="0.00" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">إسناد إلى متعاون (assigned_collaborator)</label>
+          <select id="edit-req-collaborator" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رابط الدفع للمشاركة (payment_share_url)</label>
+          <input type="url" id="edit-req-payment-url" placeholder="https://..." class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات الإدارة (admin_notes)</label>
+          <textarea id="edit-req-notes" rows="3" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-edit-request')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">حفظ التغييرات</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: GALLERY ITEM -->
+  <div id="modal-gallery-item" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 my-8">
+      <div class="flex items-center justify-between">
+        <h3 id="gal-modal-title" class="text-lg font-bold text-slate-900">إضافة مشروع للمعرض</h3>
+        <button onclick="closeModal('modal-gallery-item')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSaveGalleryItem(event)" class="space-y-4">
+        <input type="hidden" id="gal-id" />
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">عنوان المشروع <span class="text-rose-500">*</span></label>
+          <input type="text" id="gal-title" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التصنيف (category) <span class="text-rose-500">*</span></label>
+            <input type="text" id="gal-category" required placeholder="مثال: مباني سكنية" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">ترتيب العرض (sort_order)</label>
+            <input type="number" id="gal-sort" value="0" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">صورة المشروع (رفع إلى project-media أو رابط مباشر) <span class="text-rose-500">*</span></label>
+          <div class="flex gap-2">
+            <input type="url" id="gal-image-url" required placeholder="https://..." class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+            <label class="px-3.5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer shrink-0 flex items-center">
+              <span>رفع صورة</span>
+              <input type="file" accept="image/*" onchange="handleBucketUpload(event, 'project-media', 'gal-image-url')" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">وصف المشروع</label>
+          <textarea id="gal-description" rows="3" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"></textarea>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input type="checkbox" id="gal-visible" checked class="w-4 h-4 rounded accent-amber-500" />
+          <span>إظهار المشروع للزوار في المعرض العام</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-gallery-item')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">حفظ المشروع</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: COLLABORATOR -->
+  <div id="modal-collaborator" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 my-8">
+      <div class="flex items-center justify-between">
+        <h3 id="collab-modal-title" class="text-lg font-bold text-slate-900">إضافة متعاون</h3>
+        <button onclick="closeModal('modal-collaborator')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSaveCollaborator(event)" class="space-y-4">
+        <input type="hidden" id="collab-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني <span class="text-rose-500">*</span></label>
+            <input type="email" id="collab-email" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">معرف المستخدم (user_id - اختياري)</label>
+            <input type="text" id="collab-user-id" placeholder="UUID إن كان مسجلاً" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الدور الوظيفي (role_title)</label>
+            <select id="collab-role-title" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="manager">مدير (manager)</option>
+              <option value="engineer">مهندس (engineer)</option>
+              <option value="accountant">محاسب (accountant)</option>
+              <option value="viewer">مشاهد (viewer)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الحالة (status)</label>
+            <select id="collab-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="invited">مدعو (invited)</option>
+              <option value="active">نشط (active)</option>
+              <option value="suspended">موقوف (suspended)</option>
+            </select>
+          </div>
+        </div>
+        <div class="space-y-2 border-t border-slate-200 pt-3">
+          <p class="text-xs font-bold text-slate-800">الصلاحيات (permissions JSONB)</p>
+          <div class="grid grid-cols-2 gap-2.5 text-xs">
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm-manage-requests" class="accent-amber-500 w-4 h-4" /> إدارة الطلبات (manage_requests)</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm-manage-gallery" class="accent-amber-500 w-4 h-4" /> إدارة المعرض (manage_gallery)</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm-view-finance" class="accent-amber-500 w-4 h-4" /> عرض المالية (view_finance)</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm-manage-finance" class="accent-amber-500 w-4 h-4" /> إدارة المالية (manage_finance)</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm-manage-team" class="accent-amber-500 w-4 h-4" /> إدارة الفريق (manage_team)</label>
+            <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" id="perm-manage-company" class="accent-amber-500 w-4 h-4" /> إعدادات الشركة (manage_company)</label>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-collaborator')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">حفظ المتعاون</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: PAYMENT METHOD META -->
+  <div id="modal-payment-method" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5 my-8">
+      <div class="flex items-center justify-between">
+        <h3 id="pm-modal-title" class="text-lg font-bold text-slate-900">إضافة وسيلة دفع وصفية</h3>
+        <button onclick="closeModal('modal-payment-method')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSavePaymentMethod(event)" class="space-y-4">
+        <input type="hidden" id="pm-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المزود (provider)</label>
+            <select id="pm-provider" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="chargily_cib_edahabia">Chargily (CIB / الذهبية)</option>
+              <option value="stripe_card">Stripe Card</option>
+              <option value="bank_transfer_ccp">تحويل بنكي / بريد CCP</option>
+              <option value="custom_webhook_gateway">بوابة Webhook مخصصة</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">التسمية الظاهرة (label) <span class="text-rose-500">*</span></label>
+            <input type="text" id="pm-label" required placeholder="مثال: حساب المؤسسة CCP" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">آخر 4 أرقام فقط (masked_last4)</label>
+            <input type="text" id="pm-last4" maxlength="4" placeholder="مثال: 4821" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">مرجع التاجر (gateway_merchant_ref)</label>
+            <input type="text" id="pm-merchant-ref" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رابط نقطة الدفع (checkout_endpoint_url)</label>
+          <input type="url" id="pm-checkout-url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رابط Webhook (webhook_endpoint_url)</label>
+          <input type="url" id="pm-webhook-url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+          <input type="checkbox" id="pm-active" checked class="w-4 h-4 rounded accent-amber-500" />
+          <span>تفعيل وسيلة الدفع (is_active)</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-payment-method')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">حفظ الوسيلة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: FINANCIAL TRANSACTION -->
+  <div id="modal-transaction" class="fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5 my-8">
+      <div class="flex items-center justify-between">
+        <h3 id="tx-modal-title" class="text-lg font-bold text-slate-900">إضافة معاملة مالية</h3>
+        <button onclick="closeModal('modal-transaction')" class="text-slate-400 hover:text-slate-700 text-xl">&times;</button>
+      </div>
+      <form onsubmit="handleSaveTransaction(event)" class="space-y-4">
+        <input type="hidden" id="tx-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الطلب المرتبط (request_id)</label>
+            <select id="tx-request-id" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">وسيلة الدفع (payment_method_id)</label>
+            <select id="tx-method-id" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none"></select>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">المبلغ (amount) <span class="text-rose-500">*</span></label>
+            <input type="number" step="0.01" required id="tx-amount" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">العملة (currency)</label>
+            <input type="text" id="tx-currency" value="DZD" required class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm uppercase outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">الحالة (status)</label>
+            <select id="tx-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white outline-none">
+              <option value="draft">draft</option>
+              <option value="awaiting_payment">awaiting_payment</option>
+              <option value="pending_verification">pending_verification</option>
+              <option value="paid">paid</option>
+              <option value="failed">failed</option>
+              <option value="refunded">refunded</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">رابط الدفع أو الفاتورة (checkout_or_check_url)</label>
+          <input type="url" id="tx-checkout-url" placeholder="https://..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">وثيقة إثبات الدفع (proof_document_url)</label>
+            <div class="flex gap-2">
+              <input type="url" id="tx-proof-url" placeholder="https://..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+              <label class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer shrink-0"> رفع <input type="file" accept="image/*,.pdf" onchange="handleBucketUpload(event, 'accreditations', 'tx-proof-url')" class="hidden" /> </label>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">شهادة السداد / الاستلام (certificate_url)</label>
+            <div class="flex gap-2">
+              <input type="url" id="tx-cert-url" placeholder="https://..." class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+              <label class="px-3 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer shrink-0"> رفع <input type="file" accept="image/*,.pdf" onchange="handleBucketUpload(event, 'accreditations', 'tx-cert-url')" class="hidden" /> </label>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">مرجع البوابة (gateway_reference)</label>
+            <input type="text" id="tx-gateway-ref" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">معرف حدث Webhook (webhook_event_id)</label>
+            <input type="text" id="tx-webhook-event" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات مالية (notes)</label>
+          <textarea id="tx-notes" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm outline-none"></textarea>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-transaction')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-bold">حفظ المعاملة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <!-- MODAL: LIGHTBOX -->
+  <div id="modal-lightbox" onclick="closeModal('modal-lightbox')" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div onclick="event.stopPropagation()" class="bg-white rounded-2xl max-w-3xl w-full overflow-hidden shadow-2xl">
+      <img id="lightbox-img" src="" alt="" class="w-full max-h-[65vh] object-contain bg-slate-950" />
+      <div class="p-5 flex items-start justify-between gap-4">
+        <div>
+          <span id="lightbox-cat" class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold mb-1"></span>
+          <h4 id="lightbox-title" class="text-lg font-bold text-slate-900"></h4>
+          <p id="lightbox-desc" class="text-sm text-slate-600 mt-1"></p>
+        </div>
+        <button onclick="closeModal('modal-lightbox')" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold shrink-0">إغلاق</button>
+      </div>
+    </div>
+  </div>
+  <!-- MODAL: CONFIRMATION -->
+  <div id="modal-confirm" class="fixed inset-0 z-[90] hidden bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <h4 class="text-base font-bold text-slate-900">تأكيد الإجراء</h4>
+      <p id="confirm-message" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="resolveConfirm(false)" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-xs font-bold">إلغاء</button>
+        <button onclick="resolveConfirm(true)" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">تأكيد</button>
+      </div>
+    </div>
+  </div>
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    // =========================================================================
+    // 1. STATE & CONSTANTS
+    // =========================================================================
+    const STORAGE_URL_KEY = 'muqawalat_supabase_url';
+    const STORAGE_ANON_KEY = 'muqawalat_supabase_anon_key';
+    const DEFAULT_PERMISSIONS = { manage_requests: false, manage_gallery: false, view_finance: false, manage_finance: false, manage_team: false, manage_company: false };
+    const STATUS_LABELS = {
+      pending: { text: 'قيد الانتظار', cls: 'bg-amber-100 text-amber-800' },
+      reviewing: { text: 'قيد الدراسة', cls: 'bg-sky-100 text-sky-800' },
+      in_progress: { text: 'قيد التنفيذ', cls: 'bg-indigo-100 text-indigo-800' },
+      completed: { text: 'مكتمل', cls: 'bg-emerald-100 text-emerald-800' },
+      cancelled: { text: 'ملغي', cls: 'bg-rose-100 text-rose-800' }
+    };
+    const TX_STATUS_LABELS = {
+      draft: { text: 'مسودة', cls: 'bg-slate-100 text-slate-700' },
+      awaiting_payment: { text: 'بانتظار الدفع', cls: 'bg-amber-100 text-amber-800' },
+      pending_verification: { text: 'قيد التحقق', cls: 'bg-sky-100 text-sky-800' },
+      paid: { text: 'مدفوعة', cls: 'bg-emerald-100 text-emerald-800' },
+      failed: { text: 'فاشلة', cls: 'bg-rose-100 text-rose-800' },
+      refunded: { text: 'مستردة', cls: 'bg-purple-100 text-purple-800' }
+    };
+    const PROVIDER_LABELS = {
+      chargily_cib_edahabia: 'Chargily (CIB / الذهبية)',
+      stripe_card: 'Stripe Card',
+      bank_transfer_ccp: 'تحويل بنكي / بريد CCP',
+      custom_webhook_gateway: 'بوابة Webhook مخصصة'
+    };
+    const ROLE_LABELS = { guest: 'زائر', client: 'زبون', collaborator: 'متعاون', admin: 'مدير عام' };
+    const COLLAB_ROLE_LABELS = { manager: 'مدير', engineer: 'مهندس', accountant: 'محاسب', viewer: 'مشاهد' };
+    const state = {
+      supabaseUrl: localStorage.getItem(STORAGE_URL_KEY) || '',
+      supabaseAnonKey: localStorage.getItem(STORAGE_ANON_KEY) || '',
+      client: null,
+      connected: false,
+      session: null,
+      user: null,
+      accessContext: { role: 'guest', is_active: true, permissions: { ...DEFAULT_PERMISSIONS } },
+      company: null,
+      publicGallery: [],
+      adminGallery: [],
+      galleryCategory: 'الكل',
+      requests: [],
+      myRequests: [],
+      collaborators: [],
+      profiles: [],
+      paymentMethods: [],
+      transactions: [],
+      activeSection: 'home',
+      authMode: 'login',
+      financeTab: 'transactions',
+      confirmResolver: null
+    };
 
--- 1) تحديث جدول profiles الموجود دون حذفه
-ALTER TABLE public.profiles
-  ADD COLUMN IF NOT EXISTS email TEXT,
-  ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'client',
-  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true,
-  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+    // =========================================================================
+    // 2. HELPERS (UI, ESCAPE, TOAST, CONFIRM, ERROR TRANSLATION)
+    // =========================================================================
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+    function formatDate(iso) {
+      if (!iso) return '—';
+      try { return new Date(iso).toLocaleString('ar-DZ', { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }); } catch { return iso; }
+    }
+    function formatMoney(val, currency = 'DZD') {
+      if (val === null || val === undefined || val === '') return 'غير محدد';
+      const num = Number(val);
+      if (Number.isNaN(num)) return String(val);
+      return `${num.toLocaleString('ar-DZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${escapeHtml(currency)}`;
+    }
+    function translateError(err) {
+      const msg = (err && (err.message || err.error_description || String(err))) || 'حدث خطأ غير متوقع';
+      if (msg.includes('Invalid login credentials')) return 'بيانات الدخول غير صحيحة (البريد أو كلمة المرور).';
+      if (msg.includes('Email not confirmed')) return 'يرجى تأكيد بريدك الإلكتروني أولاً عبر الرسالة المرسلة إليك.';
+      if (msg.includes('User already registered')) return 'هذا البريد الإلكتروني مسجل مسبقاً.';
+      if (msg.includes('Password should be at least')) return 'كلمة المرور يجب أن تتكون من 6 أحرف على الأقل.';
+      if (msg.includes('row-level security')) return 'ليس لديك صلاحية تنفيذ هذا الإجراء حسب سياسات الحماية (RLS).';
+      if (msg.includes('Failed to fetch')) return 'تعذر الاتصال بخادم Supabase. تحقق من الرابط والإنترنت.';
+      return msg;
+    }
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', warning: 'bg-amber-500 text-slate-950', info: 'bg-slate-900 text-white' };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center justify-between gap-3 fade-in ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span><button onclick="this.parentElement.remove()" class="opacity-75 hover:opacity-100 text-base leading-none">&times;</button>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 5000);
+    }
+    function askConfirm(message) {
+      document.getElementById('confirm-message').textContent = message;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+      return new Promise(resolve => { state.confirmResolver = resolve; });
+    }
+    function resolveConfirm(result) {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      if (state.confirmResolver) { state.confirmResolver(result); state.confirmResolver = null; }
+    }
+    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+    function toggleSidebar(open) {
+      const sidebar = document.getElementById('sidebar');
+      const backdrop = document.getElementById('sidebar-backdrop');
+      if (open) { sidebar.classList.remove('translate-x-full'); backdrop.classList.remove('hidden'); }
+      else { sidebar.classList.add('translate-x-full'); backdrop.classList.add('hidden'); }
+    }
+    function can(perm) {
+      if (!state.user) return false;
+      if (state.accessContext.is_active === false) return false;
+      if (state.accessContext.role === 'admin') return true;
+      if (state.accessContext.role === 'collaborator') {
+        return Boolean(state.accessContext.permissions && state.accessContext.permissions[perm]);
+      }
+      return false;
+    }
+    function hasAnyAdminAccess() {
+      return (
+        can('manage_requests') ||
+        can('manage_gallery') ||
+        can('view_finance') ||
+        can('manage_finance') ||
+        can('manage_team') ||
+        can('manage_company')
+      );
+    }
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'profiles_role_check'
-  ) THEN
-    ALTER TABLE public.profiles
-      ADD CONSTRAINT profiles_role_check CHECK (role IN ('client', 'collaborator', 'admin'));
-  END IF;
-END $$;
+    // =========================================================================
+    // 3. SUPABASE CONNECTION & INITIALIZATION
+    // =========================================================================
+    function updateConnectionUI(status, label) {
+      const dot = document.getElementById('conn-dot');
+      const txt = document.getElementById('conn-label');
+      const banner = document.getElementById('config-warning-banner');
+      txt.textContent = label;
+      dot.className = 'w-2.5 h-2.5 rounded-full ';
+      if (status === 'connected') { dot.className += 'bg-emerald-400'; banner.classList.add('hidden'); }
+      else if (status === 'error') { dot.className += 'bg-rose-500'; banner.classList.remove('hidden'); }
+      else { dot.className += 'bg-amber-400'; banner.classList.remove('hidden'); }
+    }
+    function openConnectionModal() {
+      document.getElementById('sb-url-input').value = state.supabaseUrl;
+      document.getElementById('sb-key-input').value = state.supabaseAnonKey;
+      openModal('modal-connection');
+    }
+    async function saveSupabaseConnection(e) {
+      e.preventDefault();
+      const url = document.getElementById('sb-url-input').value.trim().replace(/\/+$/, '');
+      const key = document.getElementById('sb-key-input').value.trim();
+      if (!url.startsWith('https://') || !key) {
+        showToast('يرجى إدخال رابط مشروع Supabase صحيح ومفتاح Anon Key.', 'error');
+        return;
+      }
+      state.supabaseUrl = url;
+      state.supabaseAnonKey = key;
+      localStorage.setItem(STORAGE_URL_KEY, url);
+      localStorage.setItem(STORAGE_ANON_KEY, key);
+      closeModal('modal-connection');
+      await initSupabase();
+    }
+    function clearSupabaseConnection() {
+      localStorage.removeItem(STORAGE_URL_KEY);
+      localStorage.removeItem(STORAGE_ANON_KEY);
+      state.supabaseUrl = '';
+      state.supabaseAnonKey = '';
+      state.client = null;
+      state.connected = false;
+      state.session = null;
+      state.user = null;
+      resetAccessContext();
+      updateConnectionUI('disconnected', 'غير متصل بـ Supabase');
+      updateAuthUI();
+      closeModal('modal-connection');
+      showToast('تم مسح إعدادات الاتصال المحلية.', 'info');
+    }
+    async function initSupabase() {
+      if (!state.supabaseUrl || !state.supabaseAnonKey) {
+        updateConnectionUI('disconnected', 'غير متصل بـ Supabase');
+        renderPublicFallback();
+        return;
+      }
+      try {
+        state.client = window.supabase.createClient(state.supabaseUrl, state.supabaseAnonKey, {
+          auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+        });
+        state.client.auth.onAuthStateChange(async (event, session) => {
+          state.session = session;
+          state.user = session ? session.user : null;
+          if (state.user) { await fetchAccessContext(); } else { resetAccessContext(); }
+          updateAuthUI();
+        });
+        const { data: { session }, error: sessErr } = await state.client.auth.getSession();
+        if (sessErr) throw sessErr;
+        state.session = session;
+        state.user = session ? session.user : null;
+        state.connected = true;
+        updateConnectionUI('connected', 'متصل بـ Supabase');
+        if (state.user) { await fetchAccessContext(); } else { resetAccessContext(); }
+        updateAuthUI();
+        await loadPublicData();
+        await refreshCurrentView();
+      } catch (err) {
+        console.error(err);
+        state.connected = false;
+        updateConnectionUI('error', 'فشل الاتصال');
+        showToast(translateError(err), 'error');
+      }
+    }
 
--- 2) تحديث جدول service_requests الموجود ليطابق كافة حقول الواجهة والإدارة
-ALTER TABLE public.service_requests
-  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS client_name TEXT,
-  ADD COLUMN IF NOT EXISTS country_city TEXT,
-  ADD COLUMN IF NOT EXISTS work_type TEXT,
-  ADD COLUMN IF NOT EXISTS phone TEXT,
-  ADD COLUMN IF NOT EXISTS details TEXT,
-  ADD COLUMN IF NOT EXISTS work_status TEXT NOT NULL DEFAULT 'pending',
-  ADD COLUMN IF NOT EXISTS assigned_collaborator UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS estimated_budget NUMERIC(14,2),
-  ADD COLUMN IF NOT EXISTS verification_code TEXT UNIQUE DEFAULT ('REQ-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8))),
-  ADD COLUMN IF NOT EXISTS payment_share_url TEXT,
-  ADD COLUMN IF NOT EXISTS admin_notes TEXT,
-  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
+    // =========================================================================
+    // 4. AUTH & ACCESS CONTEXT (RPC: get_my_access_context)
+    // =========================================================================
+    function resetAccessContext() {
+      state.accessContext = { role: 'guest', is_active: true, permissions: { ...DEFAULT_PERMISSIONS } };
+    }
+    async function fetchAccessContext() {
+      if (!state.client || !state.user) { resetAccessContext(); return; }
+      try {
+        const { data, error } = await state.client.rpc('get_my_access_context');
+        if (error) throw error;
+        const ctx = Array.isArray(data) ? data[0] : data;
+        if (!ctx) {
+          state.accessContext = { role: 'client', is_active: true, permissions: { ...DEFAULT_PERMISSIONS } };
+          return;
+        }
+        const role = ctx.role || 'client';
+        const isActive = ctx.is_active !== false;
+        let perms = { ...DEFAULT_PERMISSIONS, ...(ctx.permissions || {}) };
+        if (role === 'admin' && isActive) {
+          Object.keys(perms).forEach(k => { perms[k] = true; });
+        }
+        state.accessContext = { role, is_active: isActive, permissions: perms };
+      } catch (err) {
+        console.error('get_my_access_context error:', err);
+        showToast('تعذر جلب صلاحيات الحساب: ' + translateError(err), 'warning');
+        state.accessContext = { role: 'client', is_active: true, permissions: { ...DEFAULT_PERMISSIONS } };
+      }
+    }
+    function updateAuthUI() {
+      const guestBox = document.getElementById('sidebar-auth-guest');
+      const userBox = document.getElementById('sidebar-auth-user');
+      const suspendedBanner = document.getElementById('suspended-banner');
+      if (state.user) {
+        guestBox.classList.add('hidden');
+        userBox.classList.remove('hidden');
+        document.getElementById('auth-user-email').textContent = state.user.email || '';
+        document.getElementById('auth-user-role').textContent = ROLE_LABELS[state.accessContext.role] || state.accessContext.role;
+        document.getElementById('nav-my-requests').classList.remove('hidden');
+        if (state.accessContext.is_active === false) { suspendedBanner.classList.remove('hidden'); }
+        else { suspendedBanner.classList.add('hidden'); }
+      } else {
+        guestBox.classList.remove('hidden');
+        userBox.classList.add('hidden');
+        document.getElementById('nav-my-requests').classList.add('hidden');
+        suspendedBanner.classList.add('hidden');
+      }
+      const adminGroup = document.getElementById('admin-nav-group');
+      const map = [
+        ['nav-admin-requests', can('manage_requests')],
+        ['nav-admin-gallery', can('manage_gallery')],
+        ['nav-admin-finance', can('view_finance') || can('manage_finance')],
+        ['nav-admin-team', can('manage_team')],
+        ['nav-admin-company', can('manage_company')]
+      ];
+      map.forEach(([id, allowed]) => { document.getElementById(id).classList.toggle('hidden', !allowed); });
+      adminGroup.classList.toggle('hidden', !hasAnyAdminAccess());
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname = 'service_requests_work_status_check'
-  ) THEN
-    ALTER TABLE public.service_requests
-      ADD CONSTRAINT service_requests_work_status_check
-      CHECK (work_status IN ('pending', 'reviewing', 'in_progress', 'completed', 'cancelled'));
-  END IF;
-END $$;
+      const restrictedMap = {
+        'my-requests': Boolean(state.user),
+        'admin-requests': can('manage_requests'),
+        'admin-gallery': can('manage_gallery'),
+        'admin-finance': can('view_finance') || can('manage_finance'),
+        'admin-team': can('manage_team'),
+        'admin-company': can('manage_company')
+      };
+      if (state.activeSection in restrictedMap && !restrictedMap[state.activeSection]) {
+        navigate('home');
+      }
+    }
+    function openAuthModal(mode = 'login') { setAuthMode(mode); openModal('modal-auth'); }
+    function setAuthMode(mode) {
+      state.authMode = mode;
+      const isLogin = mode === 'login';
+      document.getElementById('auth-modal-title').textContent = isLogin ? 'تسجيل الدخول' : 'إنشاء حساب جديد';
+      document.getElementById('auth-submit-btn').textContent = isLogin ? 'تسجيل الدخول' : 'إنشاء الحساب';
+      document.getElementById('auth-tab-login').className = isLogin ? 'flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-xs text-slate-900' : 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-600';
+      document.getElementById('auth-tab-signup').className = !isLogin ? 'flex-1 py-2 rounded-lg text-xs font-bold bg-white shadow-xs text-slate-900' : 'flex-1 py-2 rounded-lg text-xs font-bold text-slate-600';
+    }
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      if (!state.client) { showToast('يرجى إعداد الاتصال بـ Supabase أولاً.', 'warning'); openConnectionModal(); return; }
+      const email = document.getElementById('auth-email').value.trim();
+      const password = document.getElementById('auth-password').value;
+      const btn = document.getElementById('auth-submit-btn');
+      btn.disabled = true;
+      try {
+        if (state.authMode === 'login') {
+          const { data, error } = await state.client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          state.session = data.session;
+          state.user = data.user;
+          await fetchAccessContext();
+          updateAuthUI();
+          closeModal('modal-auth');
+          showToast('تم تسجيل الدخول بنجاح.', 'success');
+          await refreshCurrentView();
+        } else {
+          const { data, error } = await state.client.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.session) {
+            state.session = data.session;
+            state.user = data.user;
+            await fetchAccessContext();
+            updateAuthUI();
+            closeModal('modal-auth');
+            showToast('تم إنشاء الحساب وتسجيل الدخول بنجاح.', 'success');
+          } else {
+            closeModal('modal-auth');
+            showToast('تم إنشاء الحساب! يرجى مراجعة بريدك الإلكتروني لتأكيد التسجيل.', 'info');
+          }
+        }
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    async function logoutUser() {
+      if (!state.client) return;
+      try {
+        await state.client.auth.signOut();
+        state.session = null;
+        state.user = null;
+        resetAccessContext();
+        updateAuthUI();
+        navigate('home');
+        showToast('تم تسجيل الخروج.', 'info');
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
 
--- 3) جدول إعدادات الشركة والاعتماد والروابط الخارجية الإضافية
-CREATE TABLE IF NOT EXISTS public.company_settings (
-  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  platform_title TEXT NOT NULL DEFAULT 'منصة الأشغال والمقاولات',
-  platform_subtitle TEXT NOT NULL DEFAULT 'إدارة مشاريع البناء، المقاولات، والمتابعة الميدانية',
-  registration_number TEXT,
-  accreditation_doc_url TEXT,
-  public_verification_url TEXT,
-  official_contact_email TEXT,
-  official_contact_phone TEXT,
-  custom_external_links JSONB NOT NULL DEFAULT '[]'::jsonb,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+    // =========================================================================
+    // 5. NAVIGATION
+    // =========================================================================
+    const VIEW_TITLES = {
+      'home': 'الرئيسية والاعتماد الرسمي',
+      'request': 'تقديم طلب خدمة جديد',
+      'track': 'متابعة حالة الطلب والدفع',
+      'gallery': 'معرض المشاريع والأعمال',
+      'my-requests': 'طلباتي المسجلة',
+      'admin-requests': 'لوحة الإدارة — إدارة الطلبات',
+      'admin-gallery': 'لوحة الإدارة — إدارة المعرض',
+      'admin-finance': 'لوحة الإدارة — المالية ووسائل الدفع',
+      'admin-team': 'لوحة الإدارة — المتعاونون والصلاحيات',
+      'admin-company': 'لوحة الإدارة — إعدادات الشركة والاعتماد'
+    };
+    async function navigate(section) {
+      state.activeSection = section;
+      document.querySelectorAll('.app-view').forEach(v => v.classList.add('hidden'));
+      const target = document.getElementById(`view-${section}`);
+      if (target) target.classList.remove('hidden');
+      document.getElementById('page-heading').textContent = VIEW_TITLES[section] || 'منصة الأشغال والمقاولات';
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.getAttribute('data-nav') === section;
+        btn.classList.toggle('bg-amber-500', active);
+        btn.classList.toggle('text-slate-950', active);
+        btn.classList.toggle('font-bold', active);
+        btn.classList.toggle('text-slate-200', !active);
+      });
+      toggleSidebar(false);
+      await refreshCurrentView();
+    }
+    async function refreshCurrentView() {
+      if (!state.client) return;
+      switch (state.activeSection) {
+        case 'home': await loadPublicData(); break;
+        case 'gallery': await loadPublicGallery(); break;
+        case 'my-requests': await loadMyRequests(); break;
+        case 'admin-requests': if (can('manage_requests')) await loadAdminRequests(); break;
+        case 'admin-gallery': if (can('manage_gallery')) await loadAdminGallery(); break;
+        case 'admin-finance': if (can('view_finance') || can('manage_finance')) await loadAdminFinance(); break;
+        case 'admin-team': if (can('manage_team')) await loadAdminTeam(); break;
+        case 'admin-company': if (can('manage_company')) await loadCompanySettingsForm(); break;
+      }
+    }
 
-INSERT INTO public.company_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
+    // =========================================================================
+    // 6. STORAGE UPLOAD (accreditations & project-media)
+    // =========================================================================
+    async function handleBucketUpload(event, bucket, targetInputId) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      if (!state.client) { showToast('يرجى الاتصال بـ Supabase أولاً.', 'warning'); return; }
+      const ext = (file.name.split('.').pop() || 'bin').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+      const fileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
+      const filePath = `uploads/${fileName}`;
+      showToast('جاري رفع الملف...', 'info');
+      try {
+        const { error: upErr } = await state.client.storage
+          .from(bucket)
+          .upload(filePath, file, { cacheControl: '3600', upsert: false });
+        if (upErr) throw upErr;
+        const { data: pubData } = state.client.storage.from(bucket).getPublicUrl(filePath);
+        if (!pubData || !pubData.publicUrl) throw new Error('تعذر استخراج الرابط العام للملف.');
+        document.getElementById(targetInputId).value = pubData.publicUrl;
+        showToast('تم رفع الملف واستخراج الرابط العام بنجاح.', 'success');
+      } catch (err) {
+        showToast('فشل رفع الملف: ' + translateError(err), 'error');
+      }
+    }
 
--- 4) جدول المتعاونين وأدوارهم وصلاحياتهم التفصيلية
-CREATE TABLE IF NOT EXISTS public.collaborators (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  email TEXT NOT NULL UNIQUE,
-  user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  role_title TEXT NOT NULL DEFAULT 'engineer' CHECK (role_title IN ('manager', 'engineer', 'accountant', 'viewer')),
-  permissions JSONB NOT NULL DEFAULT '{"manage_requests": true, "manage_gallery": false, "view_finance": false, "manage_finance": false, "manage_team": false, "manage_company": false}'::jsonb,
-  status TEXT NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'active', 'suspended')),
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+    // =========================================================================
+    // 7. PUBLIC DATA (company_settings & visible project_gallery)
+    // =========================================================================
+    function renderPublicFallback() {
+      renderCompanyUI(null);
+      renderPublicGalleryUI([]);
+    }
+    async function loadPublicData() {
+      if (!state.client) return;
+      await Promise.all([loadCompanySettings(), loadPublicGallery()]);
+    }
+    async function loadCompanySettings() {
+      try {
+        const { data, error } = await state.client
+          .from('company_settings')
+          .select('id, platform_title, platform_subtitle, registration_number, accreditation_doc_url, public_verification_url, official_contact_email, official_contact_phone, custom_external_links, updated_at')
+          .eq('id', 1)
+          .maybeSingle();
+        if (error) throw error;
+        state.company = data;
+        renderCompanyUI(data);
+      } catch (err) {
+        console.error('company_settings load error:', err);
+        renderCompanyUI(null);
+      }
+    }
+    function normalizeLinks(raw) {
+      if (!raw) return [];
+      if (Array.isArray(raw)) return raw;
+      if (typeof raw === 'string') {
+        try { const parsed = JSON.parse(raw); return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+      }
+      return [];
+    }
+    function renderCompanyUI(comp) {
+      const title = (comp && comp.platform_title) || 'منصة الأشغال والمقاولات';
+      const subtitle = (comp && comp.platform_subtitle) || 'خدمات البناء، الترميم، والبنية التحتية وفق أعلى معايير الجودة والاعتماد.';
+      document.title = title;
+      document.getElementById('sidebar-title').textContent = title;
+      document.getElementById('sidebar-subtitle').textContent = subtitle;
+      document.getElementById('hero-title').textContent = title;
+      document.getElementById('hero-subtitle').textContent = subtitle;
+      document.getElementById('company-reg-badge').textContent = `رقم التسجيل: ${(comp && comp.registration_number) || 'غير محدد'}`;
+      document.getElementById('company-email-display').textContent = (comp && comp.official_contact_email) || 'غير محدد';
+      document.getElementById('company-phone-display').textContent = (comp && comp.official_contact_phone) || 'غير محدد';
 
--- 5) جدول معرض صور مشاريع البناء وبناء السكنات
-CREATE TABLE IF NOT EXISTS public.project_gallery (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  title TEXT NOT NULL,
-  category TEXT NOT NULL DEFAULT 'بناء سكنات',
-  image_url TEXT NOT NULL,
-  description TEXT,
-  sort_order INTEGER NOT NULL DEFAULT 0,
-  is_visible BOOLEAN NOT NULL DEFAULT true,
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+      const accBox = document.getElementById('company-accreditation-links');
+      accBox.innerHTML = '';
+      if (comp && comp.accreditation_doc_url) {
+        accBox.innerHTML += `
+          <a href="${escapeHtml(comp.accreditation_doc_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <span>عرض وثيقة الاعتماد الرسمية</span>
+          </a>`;
+      }
+      if (comp && comp.public_verification_url) {
+        accBox.innerHTML += `
+          <a href="${escapeHtml(comp.public_verification_url)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+            <span>رابط التحقق العام</span>
+          </a>`;
+      }
+      if (!accBox.innerHTML) {
+        accBox.innerHTML = '<span class="text-xs text-slate-400">لم تُضف وثائق اعتماد عامة بعد.</span>';
+      }
 
--- 6) جدول تهيئة وسائل الدفع والتعامل المالي الحقيقي (بيانات وصفية آمنة فقط - بدون أرقام بطاقات كاملة أو CVV)
-CREATE TABLE IF NOT EXISTS public.payment_methods_meta (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  provider TEXT NOT NULL CHECK (provider IN ('chargily_cib_edahabia', 'stripe_card', 'bank_transfer_ccp', 'custom_webhook_gateway')),
-  label TEXT NOT NULL,
-  masked_last4 TEXT CHECK (masked_last4 IS NULL OR masked_last4 ~ '^[0-9]{4}$'),
-  gateway_merchant_ref TEXT,
-  checkout_endpoint_url TEXT,
-  webhook_endpoint_url TEXT,
-  is_active BOOLEAN NOT NULL DEFAULT false,
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+      const linksContainer = document.getElementById('company-external-links-list');
+      const links = normalizeLinks(comp && comp.custom_external_links);
+      if (links.length === 0) {
+        linksContainer.innerHTML = '<p class="text-slate-400 text-xs">لا توجد روابط خارجية مضافة حالياً.</p>';
+      } else {
+        linksContainer.innerHTML = links.map(item => `
+          <a href="${escapeHtml(item.url || '#')}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between p-3 rounded-xl bg-slate-50 hover:bg-amber-50 border border-slate-200 hover:border-amber-300 transition-colors group">
+            <span class="font-semibold text-slate-800 group-hover:text-amber-900">${escapeHtml(item.label || item.title || item.url)}</span>
+            <svg class="w-4 h-4 text-slate-400 group-hover:text-amber-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" /></svg>
+          </a>
+        `).join('');
+      }
+    }
+    async function loadPublicGallery() {
+      try {
+        const { data, error } = await state.client
+          .from('project_gallery')
+          .select('id, title, category, image_url, description, sort_order, is_visible, created_at')
+          .eq('is_visible', true)
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        state.publicGallery = data || [];
+        renderPublicGalleryUI(state.publicGallery);
+      } catch (err) {
+        console.error('gallery load error:', err);
+        renderPublicGalleryUI([]);
+      }
+    }
+    function renderPublicGalleryUI(items) {
+      const homeGrid = document.getElementById('home-gallery-preview');
+      const previewItems = items.slice(0, 3);
+      homeGrid.innerHTML = previewItems.length
+        ? previewItems.map(item => galleryCardHtml(item)).join('')
+        : '<div class="col-span-full p-8 text-center rounded-2xl bg-white border border-slate-200 text-sm text-slate-400">لا توجد مشاريع معروضة حالياً.</div>';
 
--- 7) جدول المعاملات المالية، روابط الدفع/الشاك، وثائق الاعتماد/الإثبات، والـ Webhook
-CREATE TABLE IF NOT EXISTS public.financial_transactions (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  request_id UUID REFERENCES public.service_requests(id) ON DELETE SET NULL,
-  payment_method_id UUID REFERENCES public.payment_methods_meta(id) ON DELETE SET NULL,
-  amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (amount >= 0),
-  currency TEXT NOT NULL DEFAULT 'DZD',
-  checkout_or_check_url TEXT,
-  proof_document_url TEXT,
-  certificate_url TEXT,
-  gateway_reference TEXT,
-  webhook_event_id TEXT UNIQUE,
-  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'awaiting_payment', 'pending_verification', 'paid', 'failed', 'refunded')),
-  notes TEXT,
-  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+      const cats = ['الكل', ...new Set(items.map(i => i.category).filter(Boolean))];
+      if (!cats.includes(state.galleryCategory)) state.galleryCategory = 'الكل';
+      const filterBox = document.getElementById('gallery-category-filters');
+      filterBox.innerHTML = cats.map(c => `
+        <button onclick="setGalleryFilter('${escapeHtml(c)}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors ${state.galleryCategory === c ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-100'}">
+          ${escapeHtml(c)}
+        </button>
+      `).join('');
 
--- ============================================================================
--- 8) الدوال الأمنية المساعدة (SECURITY DEFINER لمنع تعارض RLS)
--- ============================================================================
+      const filtered = state.galleryCategory === 'الكل' ? items : items.filter(i => i.category === state.galleryCategory);
+      const fullGrid = document.getElementById('public-gallery-grid');
+      fullGrid.innerHTML = filtered.length
+        ? filtered.map(item => galleryCardHtml(item)).join('')
+        : '<div class="col-span-full p-10 text-center rounded-2xl bg-white border border-slate-200 text-sm text-slate-400">لا توجد مشاريع في هذا التصنيف.</div>';
+    }
+    function setGalleryFilter(cat) {
+      state.galleryCategory = cat;
+      renderPublicGalleryUI(state.publicGallery);
+    }
+    function galleryCardHtml(item) {
+      return `
+        <div onclick="openLightbox('${escapeHtml(item.id)}')" class="group cursor-pointer bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col">
+          <div class="relative h-48 bg-slate-100 overflow-hidden">
+            <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300" loading="lazy" />
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-bold backdrop-blur-xs">${escapeHtml(item.category || 'عام')}</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between">
+            <div>
+              <h4 class="font-bold text-slate-900 text-sm line-clamp-1">${escapeHtml(item.title)}</h4>
+              <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(item.description || '')}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+    function openLightbox(id) {
+      const item = state.publicGallery.find(i => String(i.id) === String(id));
+      if (!item) return;
+      document.getElementById('lightbox-img').src = item.image_url;
+      document.getElementById('lightbox-cat').textContent = item.category || 'عام';
+      document.getElementById('lightbox-title').textContent = item.title || '';
+      document.getElementById('lightbox-desc').textContent = item.description || '';
+      openModal('modal-lightbox');
+    }
 
-CREATE OR REPLACE FUNCTION public.get_my_role()
-RETURNS TEXT
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT COALESCE(
-    (SELECT role FROM public.profiles WHERE id = auth.uid() AND is_active = true LIMIT 1),
-    'anon'
-  );
-$$;
+    // =========================================================================
+    // 8. CLIENT SERVICE REQUESTS (RPC: submit_service_request & verify_service_request)
+    // =========================================================================
+    function syncWorkTypeInput() {
+      const sel = document.getElementById('req-work-type-select').value;
+      const input = document.getElementById('req-work-type');
+      if (sel === 'other') {
+        input.value = '';
+        input.classList.remove('hidden');
+        input.focus();
+      } else {
+        input.classList.add('hidden');
+        input.value = sel;
+      }
+    }
+    async function handleSubmitServiceRequest(e) {
+      e.preventDefault();
+      if (!state.client) { showToast('يرجى إعداد الاتصال بـ Supabase أولاً.', 'warning'); openConnectionModal(); return; }
+      const btn = document.getElementById('btn-submit-request');
+      btn.disabled = true;
+      btn.textContent = 'جاري إرسال الطلب...';
+      const payload = {
+        p_client_name: document.getElementById('req-client-name').value.trim(),
+        p_country_city: document.getElementById('req-country-city').value.trim(),
+        p_work_type: document.getElementById('req-work-type').value.trim(),
+        p_phone: document.getElementById('req-phone').value.trim(),
+        p_details: document.getElementById('req-details').value.trim()
+      };
+      try {
+        const { data, error } = await state.client.rpc('submit_service_request', payload);
+        if (error) throw error;
+        let code = '';
+        if (typeof data === 'string') { code = data; }
+        else if (Array.isArray(data) && data[0]) { code = data[0].verification_code || data[0].code || ''; }
+        else if (data && typeof data === 'object') { code = data.verification_code || data.code || ''; }
+        document.getElementById('generated-verification-code').textContent = code || 'تم الإنشاء';
+        document.getElementById('request-success-box').classList.remove('hidden');
+        document.getElementById('submit-request-form').reset();
+        syncWorkTypeInput();
+        showToast('تم إرسال طلبك بنجاح!', 'success');
+      } catch (err) {
+        showToast('فشل إرسال الطلب: ' + translateError(err), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'إرسال الطلب والحصول على رمز المتابعة';
+      }
+    }
+    function copyVerificationCode() {
+      const code = document.getElementById('generated-verification-code').textContent.trim();
+      if (!code) return;
+      navigator.clipboard.writeText(code).then(() => { showToast('تم نسخ رمز المتابعة.', 'success'); });
+    }
+    function goTrackWithCode() {
+      const code = document.getElementById('generated-verification-code').textContent.trim();
+      document.getElementById('track-code-input').value = code;
+      navigate('track');
+      if (code) { verifyCode(code); }
+    }
+    async function handleVerifyRequest(e) {
+      e.preventDefault();
+      const code = document.getElementById('track-code-input').value.trim();
+      if (!code) return;
+      await verifyCode(code);
+    }
+    async function verifyCode(code) {
+      if (!state.client) { showToast('يرجى إعداد الاتصال بـ Supabase أولاً.', 'warning'); openConnectionModal(); return; }
+      const btn = document.getElementById('btn-verify-request');
+      const box = document.getElementById('track-result-box');
+      btn.disabled = true;
+      btn.textContent = 'جاري التحقق...';
+      try {
+        const { data, error } = await state.client.rpc('verify_service_request', { p_code: code });
+        if (error) throw error;
+        const item = Array.isArray(data) ? data[0] : data;
+        box.classList.remove('hidden');
+        if (!item) {
+          box.innerHTML = `
+            <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-semibold">
+              لم يتم العثور على أي طلب مطابق للرمز المدخل. تأكد من صحة الرمز وحاول مجدداً.
+            </div>`;
+          return;
+        }
+        const st = STATUS_LABELS[item.work_status] || { text: item.work_status || 'غير معروف', cls: 'bg-slate-100 text-slate-800' };
+        box.innerHTML = `
+          <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs text-slate-500">رمز المتابعة</span>
+                <p class="font-mono font-extrabold text-slate-900 text-base">${escapeHtml(item.verification_code || code)}</p>
+              </div>
+              <span class="px-3.5 py-1.5 rounded-full text-xs font-bold ${st.cls}">${escapeHtml(st.text)}</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">العميل</p>
+                <p class="font-bold text-slate-900 mt-0.5">${escapeHtml(item.client_name || '—')}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">نوع الأشغال</p>
+                <p class="font-bold text-slate-900 mt-0.5">${escapeHtml(item.work_type || '—')}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">الميزانية التقديرية</p>
+                <p class="font-bold text-slate-900 mt-0.5">${item.estimated_budget !== null && item.estimated_budget !== undefined ? formatMoney(item.estimated_budget, '') : 'قيد التقييم'}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">آخر تحديث</p>
+                <p class="font-semibold text-slate-800 mt-0.5">${formatDate(item.updated_at)}</p>
+              </div>
+            </div>
+            ${item.admin_notes ? `
+              <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-sm">
+                <p class="text-xs font-bold text-amber-900 mb-1">ملاحظات الإدارة:</p>
+                <p class="text-amber-950">${escapeHtml(item.admin_notes)}</p>
+              </div>` : ''}
+            ${item.payment_share_url ? `
+              <div class="p-5 rounded-2xl bg-emerald-50 border border-emerald-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div>
+                  <h4 class="font-bold text-emerald-950 text-sm">رابط الدفع جاهز ومفعّل</h4>
+                  <p class="text-xs text-emerald-800 mt-0.5">يمكنك إتمام عملية الدفع بأمان عبر الرابط المعتمد أدناه.</p>
+                </div>
+                <a href="${escapeHtml(item.payment_share_url)}" target="_blank" rel="noopener noreferrer" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shrink-0 transition-colors"> الانتقال إلى صفحة الدفع &larr; </a>
+              </div>` : `
+              <div class="p-3.5 rounded-xl bg-slate-100 text-slate-600 text-xs">
+                لم يتم إصدار رابط دفع لهذا الطلب بعد. سيتم تفعيله فور استكمال الدراسة المالية.
+              </div>`}
+          </div>
+        `;
+      } catch (err) {
+        showToast('تعذر فحص الطلب: ' + translateError(err), 'error');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'فحص الطلب';
+      }
+    }
+    async function loadMyRequests() {
+      if (!state.client || !state.user) return;
+      const container = document.getElementById('my-requests-list');
+      container.innerHTML = '<div class="p-6 text-center text-sm text-slate-400">جاري تحميل طلباتك...</div>';
+      try {
+        const { data, error } = await state.client
+          .from('service_requests')
+          .select('id, client_name, country_city, work_type, work_status, estimated_budget, verification_code, payment_share_url, admin_notes, updated_at')
+          .eq('user_id', state.user.id)
+          .order('updated_at', { ascending: false });
+        if (error) throw error;
+        state.myRequests = data || [];
+        if (state.myRequests.length === 0) {
+          container.innerHTML = '<div class="p-8 text-center rounded-2xl bg-white border border-slate-200 text-sm text-slate-400">لا توجد طلبات مرتبطة بحسابك حالياً.</div>';
+          return;
+        }
+        container.innerHTML = state.myRequests.map(r => {
+          const st = STATUS_LABELS[r.work_status] || { text: r.work_status, cls: 'bg-slate-100 text-slate-700' };
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900 text-sm">${escapeHtml(r.work_type)}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${st.cls}">${escapeHtml(st.text)}</span>
+                </div>
+                <p class="text-xs text-slate-500">الرمز: <code class="font-mono font-bold text-slate-800">${escapeHtml(r.verification_code)}</code> • ${escapeHtml(r.country_city)}</p>
+                ${r.admin_notes ? `<p class="text-xs text-amber-800 bg-amber-50 px-2.5 py-1 rounded-lg mt-1">${escapeHtml(r.admin_notes)}</p>` : ''}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                ${r.payment_share_url ? `<a href="${escapeHtml(r.payment_share_url)}" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">دفع</a>` : ''}
+                <button onclick="document.getElementById('track-code-input').value='${escapeHtml(r.verification_code)}';navigate('track');verifyCode('${escapeHtml(r.verification_code)}')" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">التفاصيل</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        container.innerHTML = `<div class="p-6 rounded-2xl bg-rose-50 text-rose-800 text-sm">${escapeHtml(translateError(err))}</div>`;
+      }
+    }
 
-CREATE OR REPLACE FUNCTION public.is_staff()
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT public.get_my_role() IN ('admin', 'collaborator');
-$$;
+    // =========================================================================
+    // 9. ADMIN: SERVICE REQUESTS
+    // =========================================================================
+    async function loadAdminRequests() {
+      const container = document.getElementById('admin-requests-container');
+      container.innerHTML = '<div class="p-8 text-center text-sm text-slate-400">جاري تحميل الطلبات...</div>';
+      try {
+        const { data, error } = await state.client
+          .from('service_requests')
+          .select('id, user_id, client_name, country_city, work_type, phone, details, work_status, assigned_collaborator, estimated_budget, verification_code, payment_share_url, admin_notes, updated_at')
+          .order('updated_at', { ascending: false });
+        if (error) throw error;
+        state.requests = data || [];
+        if (state.collaborators.length === 0) {
+          const { data: cols } = await state.client
+            .from('collaborators')
+            .select('id, email, user_id, role_title, status')
+            .eq('status', 'active');
+          if (cols) state.collaborators = cols;
+        }
+        renderAdminRequests();
+      } catch (err) {
+        container.innerHTML = `<div class="p-6 text-rose-700 text-sm">${escapeHtml(translateError(err))}</div>`;
+      }
+    }
+    function renderAdminRequests() {
+      const search = (document.getElementById('admin-req-search').value || '').trim().toLowerCase();
+      const filter = document.getElementById('admin-req-filter').value;
+      const counts = { pending: 0, reviewing: 0, in_progress: 0, completed: 0, cancelled: 0 };
+      state.requests.forEach(r => { if (counts[r.work_status] !== undefined) counts[r.work_status]++; });
+      document.getElementById('admin-req-stats').innerHTML = Object.entries(STATUS_LABELS).map(([key, meta]) => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5">
+          <p class="text-[11px] font-bold text-slate-500">${meta.text}</p>
+          <p class="text-xl font-extrabold text-slate-900 mt-1">${counts[key]}</p>
+        </div>
+      `).join('');
 
-CREATE OR REPLACE FUNCTION public.has_staff_permission(perm_key TEXT)
-RETURNS BOOLEAN
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT CASE
-    WHEN public.get_my_role() = 'admin' THEN true
-    WHEN public.get_my_role() = 'collaborator' THEN COALESCE(
-      (
-        SELECT (c.permissions ->> perm_key)::boolean
-        FROM public.collaborators c
-        WHERE c.user_id = auth.uid() AND c.status = 'active'
-        LIMIT 1
-      ),
-      false
-    )
-    ELSE false
-  END;
-$$;
+      const filtered = state.requests.filter(r => {
+        if (filter !== 'all' && r.work_status !== filter) return false;
+        if (!search) return true;
+        return [r.client_name, r.verification_code, r.phone, r.work_type, r.country_city]
+          .some(v => v && String(v).toLowerCase().includes(search));
+      });
+      const container = document.getElementById('admin-requests-container');
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-sm text-slate-400">لا توجد طلبات مطابقة.</div>';
+        return;
+      }
+      container.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+              <tr>
+                <th class="p-3.5">العميل والموقع</th>
+                <th class="p-3.5">نوع الأشغال</th>
+                <th class="p-3.5">الرمز</th>
+                <th class="p-3.5">الحالة</th>
+                <th class="p-3.5">الميزانية</th>
+                <th class="p-3.5">آخر تحديث</th>
+                <th class="p-3.5">إجراء</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map(r => {
+                const st = STATUS_LABELS[r.work_status] || { text: r.work_status, cls: 'bg-slate-100 text-slate-700' };
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="p-3.5">
+                      <p class="font-bold text-slate-900">${escapeHtml(r.client_name)}</p>
+                      <p class="text-[11px] text-slate-500">${escapeHtml(r.country_city)} • ${escapeHtml(r.phone)}</p>
+                    </td>
+                    <td class="p-3.5 font-semibold text-slate-800">${escapeHtml(r.work_type)}</td>
+                    <td class="p-3.5 font-mono font-bold text-slate-700">${escapeHtml(r.verification_code)}</td>
+                    <td class="p-3.5"><span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${st.cls}">${escapeHtml(st.text)}</span></td>
+                    <td class="p-3.5 font-semibold">${r.estimated_budget !== null && r.estimated_budget !== undefined ? escapeHtml(r.estimated_budget) : '—'}</td>
+                    <td class="p-3.5 text-slate-500">${formatDate(r.updated_at)}</td>
+                    <td class="p-3.5">
+                      <button onclick="openEditRequestModal('${escapeHtml(r.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">إدارة</button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function openEditRequestModal(id) {
+      const req = state.requests.find(r => String(r.id) === String(id));
+      if (!req) return;
+      document.getElementById('edit-req-id').value = req.id;
+      document.getElementById('edit-req-summary').innerHTML = `
+        <p><span class="font-bold">العميل:</span> ${escapeHtml(req.client_name)} (${escapeHtml(req.phone)})</p>
+        <p><span class="font-bold">الموقع والعمل:</span> ${escapeHtml(req.country_city)} — ${escapeHtml(req.work_type)}</p>
+        <p><span class="font-bold">التفاصيل:</span> ${escapeHtml(req.details)}</p>
+      `;
+      document.getElementById('edit-req-status').value = req.work_status || 'pending';
+      document.getElementById('edit-req-budget').value = req.estimated_budget ?? '';
+      document.getElementById('edit-req-payment-url').value = req.payment_share_url || '';
+      document.getElementById('edit-req-notes').value = req.admin_notes || '';
+      const sel = document.getElementById('edit-req-collaborator');
+      let opts = '<option value="">— غير مسند —</option>';
+      state.collaborators.forEach(c => {
+        const val = c.user_id || c.id;
+        const label = `${c.email} (${COLLAB_ROLE_LABELS[c.role_title] || c.role_title})`;
+        opts += `<option value="${escapeHtml(val)}">${escapeHtml(label)}</option>`;
+      });
+      if (req.assigned_collaborator && !state.collaborators.some(c => (c.user_id || c.id) === req.assigned_collaborator)) {
+        opts += `<option value="${escapeHtml(req.assigned_collaborator)}">${escapeHtml(req.assigned_collaborator)}</option>`;
+      }
+      sel.innerHTML = opts;
+      sel.value = req.assigned_collaborator || '';
+      openModal('modal-edit-request');
+    }
+    async function handleSaveRequestUpdate(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-req-id').value;
+      const budgetVal = document.getElementById('edit-req-budget').value;
+      const collabVal = document.getElementById('edit-req-collaborator').value;
+      const updates = {
+        work_status: document.getElementById('edit-req-status').value,
+        estimated_budget: budgetVal === '' ? null : Number(budgetVal),
+        assigned_collaborator: collabVal === '' ? null : collabVal,
+        payment_share_url: document.getElementById('edit-req-payment-url').value.trim() || null,
+        admin_notes: document.getElementById('edit-req-notes').value.trim() || null,
+        updated_at: new Date().toISOString()
+      };
+      try {
+        const { error } = await state.client
+          .from('service_requests')
+          .update(updates)
+          .eq('id', id);
+        if (error) throw error;
+        closeModal('modal-edit-request');
+        showToast('تم تحديث بيانات الطلب بنجاح.', 'success');
+        await loadAdminRequests();
+      } catch (err) {
+        showToast('فشل التحديث: ' + translateError(err), 'error');
+      }
+    }
 
--- دالة إرجاع صلاحيات المستخدم الحالي للواجهة
-CREATE OR REPLACE FUNCTION public.get_my_access_context()
-RETURNS JSONB
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT jsonb_build_object(
-    'role', public.get_my_role(),
-    'permissions', CASE
-      WHEN public.get_my_role() = 'admin' THEN
-        '{"manage_requests":true,"manage_gallery":true,"view_finance":true,"manage_finance":true,"manage_team":true,"manage_company":true}'::jsonb
-      WHEN public.get_my_role() = 'collaborator' THEN COALESCE(
-        (SELECT c.permissions FROM public.collaborators c WHERE c.user_id = auth.uid() AND c.status = 'active' LIMIT 1),
-        '{}'::jsonb
-      )
-      ELSE '{}'::jsonb
-    END
-  );
-$$;
+    // =========================================================================
+    // 10. ADMIN: GALLERY MANAGEMENT
+    // =========================================================================
+    async function loadAdminGallery() {
+      const container = document.getElementById('admin-gallery-list');
+      container.innerHTML = '<div class="col-span-full p-8 text-center text-sm text-slate-400">جاري تحميل المعرض...</div>';
+      try {
+        const { data, error } = await state.client
+          .from('project_gallery')
+          .select('id, title, category, image_url, description, sort_order, is_visible, created_by, created_at')
+          .order('sort_order', { ascending: true })
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        state.adminGallery = data || [];
+        renderAdminGallery();
+      } catch (err) {
+        container.innerHTML = `<div class="col-span-full p-6 text-rose-700 text-sm">${escapeHtml(translateError(err))}</div>`;
+      }
+    }
+    function renderAdminGallery() {
+      const container = document.getElementById('admin-gallery-list');
+      if (state.adminGallery.length === 0) {
+        container.innerHTML = '<div class="col-span-full p-8 text-center rounded-2xl bg-white border border-slate-200 text-sm text-slate-400">لا توجد مشاريع في المعرض بعد.</div>';
+        return;
+      }
+      container.innerHTML = state.adminGallery.map(item => `
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs flex flex-col">
+          <div class="relative h-44 bg-slate-100">
+            <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title)}" class="w-full h-full object-cover" />
+            <span class="absolute top-2.5 right-2.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${item.is_visible ? 'bg-emerald-600 text-white' : 'bg-slate-800 text-slate-200'}">
+              ${item.is_visible ? 'ظاهر للزوار' : 'مخفي'}
+            </span>
+            <span class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-white/90 text-slate-800 text-[11px] font-bold">ترتيب: ${item.sort_order ?? 0}</span>
+          </div>
+          <div class="p-4 flex-1 flex flex-col justify-between space-y-3">
+            <div>
+              <span class="text-[11px] font-bold text-amber-700">${escapeHtml(item.category)}</span>
+              <h4 class="font-bold text-slate-900 text-sm mt-0.5">${escapeHtml(item.title)}</h4>
+              <p class="text-xs text-slate-500 mt-1 line-clamp-2">${escapeHtml(item.description || '')}</p>
+            </div>
+            <div class="flex flex-wrap gap-2 pt-2 border-t border-slate-100">
+              <button onclick="openGalleryModal('${escapeHtml(item.id)}')" class="flex-1 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">تعديل</button>
+              <button onclick="toggleGalleryVisibility('${escapeHtml(item.id)}', ${!item.is_visible})" class="flex-1 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold">
+                ${item.is_visible ? 'إخفاء' : 'إظهار'}
+              </button>
+              <button onclick="deleteGalleryItem('${escapeHtml(item.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold">حذف</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+    function openGalleryModal(id = null) {
+      const item = id ? state.adminGallery.find(g => String(g.id) === String(id)) : null;
+      document.getElementById('gal-modal-title').textContent = item ? 'تعديل مشروع' : 'إضافة مشروع للمعرض';
+      document.getElementById('gal-id').value = item ? item.id : '';
+      document.getElementById('gal-title').value = item ? item.title : '';
+      document.getElementById('gal-category').value = item ? item.category : '';
+      document.getElementById('gal-sort').value = item ? (item.sort_order ?? 0) : 0;
+      document.getElementById('gal-image-url').value = item ? item.image_url : '';
+      document.getElementById('gal-description').value = item ? (item.description || '') : '';
+      document.getElementById('gal-visible').checked = item ? Boolean(item.is_visible) : true;
+      openModal('modal-gallery-item');
+    }
+    async function handleSaveGalleryItem(e) {
+      e.preventDefault();
+      const id = document.getElementById('gal-id').value;
+      const payload = {
+        title: document.getElementById('gal-title').value.trim(),
+        category: document.getElementById('gal-category').value.trim(),
+        sort_order: Number(document.getElementById('gal-sort').value || 0),
+        image_url: document.getElementById('gal-image-url').value.trim(),
+        description: document.getElementById('gal-description').value.trim() || null,
+        is_visible: document.getElementById('gal-visible').checked
+      };
+      try {
+        if (id) {
+          const { error } = await state.client.from('project_gallery').update(payload).eq('id', id);
+          if (error) throw error;
+          showToast('تم تحديث المشروع بنجاح.', 'success');
+        } else {
+          payload.created_by = state.user ? state.user.id : null;
+          const { error } = await state.client.from('project_gallery').insert(payload);
+          if (error) throw error;
+          showToast('تمت إضافة المشروع بنجاح.', 'success');
+        }
+        closeModal('modal-gallery-item');
+        await loadAdminGallery();
+        await loadPublicGallery();
+      } catch (err) {
+        showToast('فشل الحفظ: ' + translateError(err), 'error');
+      }
+    }
+    async function toggleGalleryVisibility(id, nextState) {
+      try {
+        const { error } = await state.client
+          .from('project_gallery')
+          .update({ is_visible: nextState })
+          .eq('id', id);
+        if (error) throw error;
+        showToast(nextState ? 'تم إظهار المشروع.' : 'تم إخفاء المشروع.', 'success');
+        await loadAdminGallery();
+        await loadPublicGallery();
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
+    async function deleteGalleryItem(id) {
+      const ok = await askConfirm('هل أنت متأكد من حذف هذا المشروع من المعرض؟');
+      if (!ok) return;
+      try {
+        const { error } = await state.client.from('project_gallery').delete().eq('id', id);
+        if (error) throw error;
+        showToast('تم حذف المشروع.', 'success');
+        await loadAdminGallery();
+        await loadPublicGallery();
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
 
--- دالة آمنة لإرسال طلب من الزوار وإرجاع رمز المتابعة دون كشف بيانات الجدول للعموم
-CREATE OR REPLACE FUNCTION public.submit_service_request(
-  p_client_name TEXT,
-  p_country_city TEXT,
-  p_work_type TEXT,
-  p_phone TEXT,
-  p_details TEXT
-)
-RETURNS JSONB
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_code TEXT;
-  v_id UUID;
-BEGIN
-  INSERT INTO public.service_requests (
-    user_id, client_name, country_city, work_type, phone, details, work_status
-  ) VALUES (
-    auth.uid(),
-    trim(p_client_name),
-    trim(p_country_city),
-    trim(p_work_type),
-    trim(p_phone),
-    trim(p_details),
-    'pending'
-  )
-  RETURNING id, verification_code INTO v_id, v_code;
+    // =========================================================================
+    // 11. ADMIN: COMPANY SETTINGS (id=1)
+    // =========================================================================
+    async function loadCompanySettingsForm() {
+      await loadCompanySettings();
+      const c = state.company || {};
+      document.getElementById('comp-title').value = c.platform_title || '';
+      document.getElementById('comp-subtitle').value = c.platform_subtitle || '';
+      document.getElementById('comp-reg-number').value = c.registration_number || '';
+      document.getElementById('comp-email').value = c.official_contact_email || '';
+      document.getElementById('comp-phone').value = c.official_contact_phone || '';
+      document.getElementById('comp-accreditation-url').value = c.accreditation_doc_url || '';
+      document.getElementById('comp-verification-url').value = c.public_verification_url || '';
+      const editor = document.getElementById('comp-external-links-editor');
+      editor.innerHTML = '';
+      const links = normalizeLinks(c.custom_external_links);
+      links.forEach(l => addCompanyExternalLinkRow(l.label || '', l.url || ''));
+    }
+    function addCompanyExternalLinkRow(label = '', url = '') {
+      const editor = document.getElementById('comp-external-links-editor');
+      const row = document.createElement('div');
+      row.className = 'comp-link-row flex flex-col sm:flex-row gap-2';
+      row.innerHTML = `
+        <input type="text" placeholder="اسم الرابط (مثال: السجل التجاري)" value="${escapeHtml(label)}" class="comp-link-label flex-1 px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none" />
+        <input type="url" placeholder="https://..." value="${escapeHtml(url)}" class="comp-link-url flex-[2] px-3 py-2 rounded-xl border border-slate-300 text-xs outline-none dir-ltr text-left" />
+        <button type="button" onclick="this.parentElement.remove()" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold shrink-0">حذف</button>
+      `;
+      editor.appendChild(row);
+    }
+    async function handleSaveCompanySettings(e) {
+      e.preventDefault();
+      const links = [];
+      document.querySelectorAll('.comp-link-row').forEach(row => {
+        const label = row.querySelector('.comp-link-label').value.trim();
+        const url = row.querySelector('.comp-link-url').value.trim();
+        if (label && url) links.push({ label, url });
+      });
+      const payload = {
+        id: 1,
+        platform_title: document.getElementById('comp-title').value.trim(),
+        platform_subtitle: document.getElementById('comp-subtitle').value.trim() || null,
+        registration_number: document.getElementById('comp-reg-number').value.trim() || null,
+        accreditation_doc_url: document.getElementById('comp-accreditation-url').value.trim() || null,
+        public_verification_url: document.getElementById('comp-verification-url').value.trim() || null,
+        official_contact_email: document.getElementById('comp-email').value.trim() || null,
+        official_contact_phone: document.getElementById('comp-phone').value.trim() || null,
+        custom_external_links: links,
+        updated_at: new Date().toISOString()
+      };
+      try {
+        const { error } = await state.client
+          .from('company_settings')
+          .upsert(payload, { onConflict: 'id' });
+        if (error) throw error;
+        showToast('تم حفظ إعدادات الشركة والاعتماد بنجاح.', 'success');
+        await loadCompanySettings();
+      } catch (err) {
+        showToast('فشل الحفظ: ' + translateError(err), 'error');
+      }
+    }
 
-  RETURN jsonb_build_object('id', v_id, 'verification_code', v_code);
-END;
-$$;
+    // =========================================================================
+    // 12. ADMIN: TEAM & COLLABORATORS
+    // =========================================================================
+    async function loadAdminTeam() {
+      const container = document.getElementById('collaborators-container');
+      const profContainer = document.getElementById('profiles-container');
+      container.innerHTML = '<div class="p-8 text-center text-sm text-slate-400">جاري تحميل بيانات الفريق...</div>';
+      try {
+        const { data, error } = await state.client
+          .from('collaborators')
+          .select('id, email, user_id, role_title, permissions, status, created_by, created_at, updated_at')
+          .order('created_at', { ascending: false });
+        if (error) throw error;
+        state.collaborators = data || [];
+        renderCollaborators();
+        const { data: profs, error: profErr } = await state.client
+          .from('profiles')
+          .select('id, email, role, is_active, updated_at')
+          .order('updated_at', { ascending: false });
+        if (!profErr && profs) {
+          state.profiles = profs;
+          renderProfiles();
+        } else {
+          profContainer.innerHTML = '<p class="text-slate-400">عرض جدول profiles متاح حسب صلاحية RLS.</p>';
+        }
+      } catch (err) {
+        container.innerHTML = `<div class="p-6 text-rose-700 text-sm">${escapeHtml(translateError(err))}</div>`;
+      }
+    }
+    function renderCollaborators() {
+      const container = document.getElementById('collaborators-container');
+      if (state.collaborators.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-sm text-slate-400">لا يوجد متعاونون مضافون حالياً.</div>';
+        return;
+      }
+      const permLabels = { manage_requests: 'الطلبات', manage_gallery: 'المعرض', view_finance: 'عرض المالية', manage_finance: 'إدارة المالية', manage_team: 'الفريق', manage_company: 'الشركة' };
+      const stBadge = { invited: 'bg-amber-100 text-amber-800', active: 'bg-emerald-100 text-emerald-800', suspended: 'bg-rose-100 text-rose-800' };
+      container.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 font-bold text-slate-600">
+              <tr>
+                <th class="p-3.5">البريد الإلكتروني</th>
+                <th class="p-3.5">الدور</th>
+                <th class="p-3.5">الحالة</th>
+                <th class="p-3.5">الصلاحيات الممنوحة</th>
+                <th class="p-3.5">إجراءات</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${state.collaborators.map(c => {
+                const perms = c.permissions || {};
+                const activePerms = Object.entries(permLabels)
+                  .filter(([k]) => Boolean(perms[k]))
+                  .map(([, lbl]) => `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-semibold">${lbl}</span>`)
+                  .join(' ');
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="p-3.5">
+                      <p class="font-bold text-slate-900">${escapeHtml(c.email)}</p>
+                      <p class="text-[10px] font-mono text-slate-400">${escapeHtml(c.user_id || 'لم يُربط بحساب بعد')}</p>
+                    </td>
+                    <td class="p-3.5 font-semibold">${escapeHtml(COLLAB_ROLE_LABELS[c.role_title] || c.role_title)}</td>
+                    <td class="p-3.5"><span class="px-2.5 py-0.5 rounded-full font-bold ${stBadge[c.status] || 'bg-slate-100'}">${escapeHtml(c.status)}</span></td>
+                    <td class="p-3.5"><div class="flex flex-wrap gap-1">${activePerms || '<span class="text-slate-400">بدون صلاحيات</span>'}</div></td>
+                    <td class="p-3.5">
+                      <div class="flex gap-1.5">
+                        <button onclick="openCollaboratorModal('${escapeHtml(c.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">تعديل</button>
+                        <button onclick="deleteCollaborator('${escapeHtml(c.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function renderProfiles() {
+      const box = document.getElementById('profiles-container');
+      if (!state.profiles.length) {
+        box.innerHTML = '<p class="text-slate-400">لا توجد ملفات شخصية.</p>';
+        return;
+      }
+      box.innerHTML = `
+        <table class="w-full text-right text-xs">
+          <thead class="bg-slate-50 text-slate-600 font-bold">
+            <tr>
+              <th class="p-2.5">المعرف (id)</th>
+              <th class="p-2.5">البريد</th>
+              <th class="p-2.5">الدور</th>
+              <th class="p-2.5">مفعل</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${state.profiles.map(p => `
+              <tr>
+                <td class="p-2.5 font-mono text-[11px]">${escapeHtml(p.id)}</td>
+                <td class="p-2.5 font-semibold">${escapeHtml(p.email || '—')}</td>
+                <td class="p-2.5">${escapeHtml(ROLE_LABELS[p.role] || p.role)}</td>
+                <td class="p-2.5">${p.is_active ? 'نعم' : 'لا'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `;
+    }
+    function openCollaboratorModal(id = null) {
+      const col = id ? state.collaborators.find(c => String(c.id) === String(id)) : null;
+      document.getElementById('collab-modal-title').textContent = col ? 'تعديل بيانات المتعاون' : 'إضافة / دعوة متعاون';
+      document.getElementById('collab-id').value = col ? col.id : '';
+      document.getElementById('collab-email').value = col ? col.email : '';
+      document.getElementById('collab-user-id').value = col ? (col.user_id || '') : '';
+      document.getElementById('collab-role-title').value = col ? col.role_title : 'engineer';
+      document.getElementById('collab-status').value = col ? col.status : 'invited';
+      const perms = (col && col.permissions) || {};
+      document.getElementById('perm-manage-requests').checked = Boolean(perms.manage_requests);
+      document.getElementById('perm-manage-gallery').checked = Boolean(perms.manage_gallery);
+      document.getElementById('perm-view-finance').checked = Boolean(perms.view_finance);
+      document.getElementById('perm-manage-finance').checked = Boolean(perms.manage_finance);
+      document.getElementById('perm-manage-team').checked = Boolean(perms.manage_team);
+      document.getElementById('perm-manage-company').checked = Boolean(perms.manage_company);
+      openModal('modal-collaborator');
+    }
+    async function handleSaveCollaborator(e) {
+      e.preventDefault();
+      const id = document.getElementById('collab-id').value;
+      const payload = {
+        email: document.getElementById('collab-email').value.trim(),
+        user_id: document.getElementById('collab-user-id').value.trim() || null,
+        role_title: document.getElementById('collab-role-title').value,
+        status: document.getElementById('collab-status').value,
+        permissions: {
+          manage_requests: document.getElementById('perm-manage-requests').checked,
+          manage_gallery: document.getElementById('perm-manage-gallery').checked,
+          view_finance: document.getElementById('perm-view-finance').checked,
+          manage_finance: document.getElementById('perm-manage-finance').checked,
+          manage_team: document.getElementById('perm-manage-team').checked,
+          manage_company: document.getElementById('perm-manage-company').checked
+        },
+        updated_at: new Date().toISOString()
+      };
+      try {
+        if (id) {
+          const { error } = await state.client.from('collaborators').update(payload).eq('id', id);
+          if (error) throw error;
+          showToast('تم تحديث صلاحيات المتعاون.', 'success');
+        } else {
+          payload.created_by = state.user ? state.user.id : null;
+          const { error } = await state.client.from('collaborators').insert(payload);
+          if (error) throw error;
+          showToast('تمت إضافة المتعاون بنجاح.', 'success');
+        }
+        closeModal('modal-collaborator');
+        await loadAdminTeam();
+      } catch (err) {
+        showToast('فشل الحفظ: ' + translateError(err), 'error');
+      }
+    }
+    async function deleteCollaborator(id) {
+      const ok = await askConfirm('هل أنت متأكد من حذف هذا المتعاون؟');
+      if (!ok) return;
+      try {
+        const { error } = await state.client.from('collaborators').delete().eq('id', id);
+        if (error) throw error;
+        showToast('تم حذف المتعاون.', 'success');
+        await loadAdminTeam();
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
 
--- دالة آمنة للتحقق من حالة الطلب أو رابط الدفع برمز المتابعة فقط (دون كشف أرقام الهواتف)
-CREATE OR REPLACE FUNCTION public.verify_service_request(p_code TEXT)
-RETURNS JSONB
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT jsonb_build_object(
-    'verification_code', sr.verification_code,
-    'work_type', sr.work_type,
-    'country_city', sr.country_city,
-    'work_status', sr.work_status,
-    'payment_share_url', sr.payment_share_url,
-    'created_at', sr.created_at
-  )
-  FROM public.service_requests sr
-  WHERE upper(sr.verification_code) = upper(trim(p_code))
-  LIMIT 1;
-$$;
+    // =========================================================================
+    // 13. ADMIN: FINANCE (payment_methods_meta & financial_transactions)
+    // =========================================================================
+    function switchFinanceTab(tab) {
+      state.financeTab = tab;
+      const isTx = tab === 'transactions';
+      document.getElementById('finance-panel-transactions').classList.toggle('hidden', !isTx);
+      document.getElementById('finance-panel-methods').classList.toggle('hidden', isTx);
+      document.getElementById('fin-tab-tx').className = isTx ? 'px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs' : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
+      document.getElementById('fin-tab-pm').className = !isTx ? 'px-4 py-2 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-xs' : 'px-4 py-2 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900';
+    }
+    async function loadAdminFinance() {
+      const canManageFin = can('manage_finance');
+      document.getElementById('btn-add-transaction').classList.toggle('hidden', !canManageFin);
+      document.getElementById('btn-add-payment-method').classList.toggle('hidden', !canManageFin);
+      try {
+        const [pmRes, txRes] = await Promise.all([
+          state.client
+            .from('payment_methods_meta')
+            .select('id, provider, label, masked_last4, gateway_merchant_ref, checkout_endpoint_url, webhook_endpoint_url, is_active, created_by, created_at')
+            .order('created_at', { ascending: false }),
+          state.client
+            .from('financial_transactions')
+            .select('id, request_id, payment_method_id, amount, currency, checkout_or_check_url, proof_document_url, certificate_url, gateway_reference, webhook_event_id, status, notes, created_by, created_at, updated_at')
+            .order('created_at', { ascending: false })
+        ]);
+        if (pmRes.error) throw pmRes.error;
+        if (txRes.error) throw txRes.error;
+        state.paymentMethods = pmRes.data || [];
+        state.transactions = txRes.data || [];
+        if (can('manage_requests') && state.requests.length === 0) {
+          const { data: reqs } = await state.client
+            .from('service_requests')
+            .select('id, client_name, verification_code, work_type')
+            .order('updated_at', { ascending: false });
+          if (reqs) state.requests = reqs;
+        }
+        renderPaymentMethods();
+        renderTransactions();
+      } catch (err) {
+        showToast('تعذر تحميل البيانات المالية: ' + translateError(err), 'error');
+      }
+    }
+    function renderPaymentMethods() {
+      const container = document.getElementById('payment-methods-container');
+      const canManageFin = can('manage_finance');
+      if (state.paymentMethods.length === 0) {
+        container.innerHTML = '<div class="col-span-full p-8 text-center rounded-2xl bg-white border border-slate-200 text-sm text-slate-400">لا توجد وسائل دفع مضافة.</div>';
+        return;
+      }
+      container.innerHTML = state.paymentMethods.map(pm => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-[11px] font-bold text-amber-700">${escapeHtml(PROVIDER_LABELS[pm.provider] || pm.provider)}</span>
+              <h4 class="font-bold text-slate-900 text-sm mt-0.5">${escapeHtml(pm.label)}</h4>
+            </div>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${pm.is_active ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+              ${pm.is_active ? 'مفعلة' : 'معطلة'}
+            </span>
+          </div>
+          <div class="text-xs text-slate-600 space-y-1">
+            ${pm.masked_last4 ? `<p>آخر 4 أرقام: <code class="font-mono font-bold">**** ${escapeHtml(pm.masked_last4)}</code></p>` : ''}
+            ${pm.gateway_merchant_ref ? `<p>مرجع التاجر: <span class="font-semibold">${escapeHtml(pm.gateway_merchant_ref)}</span></p>` : ''}
+            ${pm.checkout_endpoint_url ? `<p class="truncate">Checkout URL: <span class="font-mono text-[11px]">${escapeHtml(pm.checkout_endpoint_url)}</span></p>` : ''}
+          </div>
+          ${canManageFin ? `
+            <div class="flex gap-2 pt-2 border-t border-slate-100">
+              <button onclick="openPaymentMethodModal('${escapeHtml(pm.id)}')" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-bold">تعديل</button>
+              <button onclick="togglePaymentMethodActive('${escapeHtml(pm.id)}', ${!pm.is_active})" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-xs font-bold">${pm.is_active ? 'تعطيل' : 'تفعيل'}</button>
+              <button onclick="deletePaymentMethod('${escapeHtml(pm.id)}')" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 text-xs font-bold">حذف</button>
+            </div>` : ''}
+        </div>
+      `).join('');
+    }
+    function openPaymentMethodModal(id = null) {
+      const pm = id ? state.paymentMethods.find(p => String(p.id) === String(id)) : null;
+      document.getElementById('pm-modal-title').textContent = pm ? 'تعديل وسيلة دفع وصفية' : 'إضافة وسيلة دفع وصفية';
+      document.getElementById('pm-id').value = pm ? pm.id : '';
+      document.getElementById('pm-provider').value = pm ? pm.provider : 'chargily_cib_edahabia';
+      document.getElementById('pm-label').value = pm ? pm.label : '';
+      document.getElementById('pm-last4').value = pm ? (pm.masked_last4 || '') : '';
+      document.getElementById('pm-merchant-ref').value = pm ? (pm.gateway_merchant_ref || '') : '';
+      document.getElementById('pm-checkout-url').value = pm ? (pm.checkout_endpoint_url || '') : '';
+      document.getElementById('pm-webhook-url').value = pm ? (pm.webhook_endpoint_url || '') : '';
+      document.getElementById('pm-active').checked = pm ? Boolean(pm.is_active) : true;
+      openModal('modal-payment-method');
+    }
+    async function handleSavePaymentMethod(e) {
+      e.preventDefault();
+      const last4Raw = document.getElementById('pm-last4').value.trim();
+      if (last4Raw && last4Raw.length > 4) {
+        showToast('يُسمح فقط بآخر 4 أرقام أو أحرف (masked_last4).', 'error');
+        return;
+      }
+      const id = document.getElementById('pm-id').value;
+      const payload = {
+        provider: document.getElementById('pm-provider').value,
+        label: document.getElementById('pm-label').value.trim(),
+        masked_last4: last4Raw || null,
+        gateway_merchant_ref: document.getElementById('pm-merchant-ref').value.trim() || null,
+        checkout_endpoint_url: document.getElementById('pm-checkout-url').value.trim() || null,
+        webhook_endpoint_url: document.getElementById('pm-webhook-url').value.trim() || null,
+        is_active: document.getElementById('pm-active').checked
+      };
+      try {
+        if (id) {
+          const { error } = await state.client.from('payment_methods_meta').update(payload).eq('id', id);
+          if (error) throw error;
+          showToast('تم تحديث وسيلة الدفع.', 'success');
+        } else {
+          payload.created_by = state.user ? state.user.id : null;
+          const { error } = await state.client.from('payment_methods_meta').insert(payload);
+          if (error) throw error;
+          showToast('تمت إضافة وسيلة الدفع.', 'success');
+        }
+        closeModal('modal-payment-method');
+        await loadAdminFinance();
+      } catch (err) {
+        showToast('فشل الحفظ: ' + translateError(err), 'error');
+      }
+    }
+    async function togglePaymentMethodActive(id, nextState) {
+      try {
+        const { error } = await state.client.from('payment_methods_meta').update({ is_active: nextState }).eq('id', id);
+        if (error) throw error;
+        showToast(nextState ? 'تم تفعيل الوسيلة.' : 'تم تعطيل الوسيلة.', 'success');
+        await loadAdminFinance();
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
+    async function deletePaymentMethod(id) {
+      const ok = await askConfirm('هل تريد حذف وسيلة الدفع هذه؟');
+      if (!ok) return;
+      try {
+        const { error } = await state.client.from('payment_methods_meta').delete().eq('id', id);
+        if (error) throw error;
+        showToast('تم حذف وسيلة الدفع.', 'success');
+        await loadAdminFinance();
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
+    function renderTransactions() {
+      const container = document.getElementById('transactions-container');
+      const filter = document.getElementById('tx-status-filter').value;
+      const canManageFin = can('manage_finance');
+      const filtered = state.transactions.filter(tx => filter === 'all' || tx.status === filter);
+      if (filtered.length === 0) {
+        container.innerHTML = '<div class="p-8 text-center text-sm text-slate-400">لا توجد معاملات مالية مطابقة.</div>';
+        return;
+      }
+      container.innerHTML = `
+        <div class="overflow-x-auto">
+          <table class="w-full text-right text-xs">
+            <thead class="bg-slate-50 border-b border-slate-200 font-bold text-slate-600">
+              <tr>
+                <th class="p-3.5">المبلغ والعملة</th>
+                <th class="p-3.5">الوسيلة / المرجع</th>
+                <th class="p-3.5">الحالة</th>
+                <th class="p-3.5">الوثائق والروابط</th>
+                <th class="p-3.5">التاريخ</th>
+                ${canManageFin ? '<th class="p-3.5">إجراء</th>' : ''}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+              ${filtered.map(tx => {
+                const st = TX_STATUS_LABELS[tx.status] || { text: tx.status, cls: 'bg-slate-100' };
+                const pm = state.paymentMethods.find(p => String(p.id) === String(tx.payment_method_id));
+                const req = state.requests.find(r => String(r.id) === String(tx.request_id));
+                return `
+                  <tr class="hover:bg-slate-50/70">
+                    <td class="p-3.5">
+                      <p class="font-extrabold text-slate-900">${formatMoney(tx.amount, tx.currency)}</p>
+                      ${req ? `<p class="text-[11px] text-slate-500">${escapeHtml(req.client_name)} (${escapeHtml(req.verification_code)})</p>` : ''}
+                    </td>
+                    <td class="p-3.5">
+                      <p class="font-semibold">${pm ? escapeHtml(pm.label) : '—'}</p>
+                      <p class="text-[11px] font-mono text-slate-400">${escapeHtml(tx.gateway_reference || '')}</p>
+                    </td>
+                    <td class="p-3.5"><span class="px-2.5 py-0.5 rounded-full font-bold ${st.cls}">${escapeHtml(st.text)}</span></td>
+                    <td class="p-3.5">
+                      <div class="flex flex-wrap gap-1.5">
+                        ${tx.checkout_or_check_url ? `<a href="${escapeHtml(tx.checkout_or_check_url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-emerald-50 text-emerald-700 font-bold">رابط الدفع</a>` : ''}
+                        ${tx.proof_document_url ? `<a href="${escapeHtml(tx.proof_document_url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-sky-50 text-sky-700 font-bold">الإثبات</a>` : ''}
+                        ${tx.certificate_url ? `<a href="${escapeHtml(tx.certificate_url)}" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded bg-amber-50 text-amber-800 font-bold">الشهادة</a>` : ''}
+                      </div>
+                    </td>
+                    <td class="p-3.5 text-slate-500">${formatDate(tx.created_at)}</td>
+                    ${canManageFin ? `
+                      <td class="p-3.5">
+                        <div class="flex gap-1.5">
+                          <button onclick="openTransactionModal('${escapeHtml(tx.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">تعديل</button>
+                          <button onclick="deleteTransaction('${escapeHtml(tx.id)}')" class="px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-bold">حذف</button>
+                        </div>
+                      </td>` : ''}
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+    function openTransactionModal(id = null) {
+      const tx = id ? state.transactions.find(t => String(t.id) === String(id)) : null;
+      document.getElementById('tx-modal-title').textContent = tx ? 'تعديل معاملة مالية' : 'إضافة معاملة مالية';
+      document.getElementById('tx-id').value = tx ? tx.id : '';
+      const reqSel = document.getElementById('tx-request-id');
+      let reqOpts = '<option value="">— بدون ربط بطلب —</option>';
+      state.requests.forEach(r => { reqOpts += `<option value="${escapeHtml(r.id)}">${escapeHtml(r.client_name)} (${escapeHtml(r.verification_code)})</option>`; });
+      reqSel.innerHTML = reqOpts;
+      reqSel.value = tx && tx.request_id ? tx.request_id : '';
 
--- دالة وتريغر لربط أي مستخدم جديد بجدول profiles والمتعاونين تلقائياً عند التسجيل
-CREATE OR REPLACE FUNCTION public.handle_new_user_setup()
-RETURNS TRIGGER
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-DECLARE
-  v_is_collab BOOLEAN;
-BEGIN
-  SELECT EXISTS (
-    SELECT 1 FROM public.collaborators
-    WHERE lower(email) = lower(NEW.email) AND status <> 'suspended'
-  ) INTO v_is_collab;
+      const pmSel = document.getElementById('tx-method-id');
+      let pmOpts = '<option value="">— غير محدد —</option>';
+      state.paymentMethods.forEach(pm => { pmOpts += `<option value="${escapeHtml(pm.id)}">${escapeHtml(pm.label)} (${escapeHtml(pm.provider)})</option>`; });
+      pmSel.innerHTML = pmOpts;
+      pmSel.value = tx && tx.payment_method_id ? tx.payment_method_id : '';
 
-  INSERT INTO public.profiles (id, email, role, is_active)
-  VALUES (
-    NEW.id,
-    NEW.email,
-    CASE WHEN v_is_collab THEN 'collaborator' ELSE 'client' END,
-    true
-  )
-  ON CONFLICT (id) DO UPDATE SET
-    email = EXCLUDED.email,
-    role = CASE WHEN v_is_collab AND public.profiles.role <> 'admin' THEN 'collaborator' ELSE public.profiles.role END;
+      document.getElementById('tx-amount').value = tx ? tx.amount : '';
+      document.getElementById('tx-currency').value = tx ? (tx.currency || 'DZD') : 'DZD';
+      document.getElementById('tx-status').value = tx ? tx.status : 'awaiting_payment';
+      document.getElementById('tx-checkout-url').value = tx ? (tx.checkout_or_check_url || '') : '';
+      document.getElementById('tx-proof-url').value = tx ? (tx.proof_document_url || '') : '';
+      document.getElementById('tx-cert-url').value = tx ? (tx.certificate_url || '') : '';
+      document.getElementById('tx-gateway-ref').value = tx ? (tx.gateway_reference || '') : '';
+      document.getElementById('tx-webhook-event').value = tx ? (tx.webhook_event_id || '') : '';
+      document.getElementById('tx-notes').value = tx ? (tx.notes || '') : '';
+      openModal('modal-transaction');
+    }
+    async function handleSaveTransaction(e) {
+      e.preventDefault();
+      const id = document.getElementById('tx-id').value;
+      const payload = {
+        request_id: document.getElementById('tx-request-id').value || null,
+        payment_method_id: document.getElementById('tx-method-id').value || null,
+        amount: Number(document.getElementById('tx-amount').value),
+        currency: document.getElementById('tx-currency').value.trim().toUpperCase() || 'DZD',
+        status: document.getElementById('tx-status').value,
+        checkout_or_check_url: document.getElementById('tx-checkout-url').value.trim() || null,
+        proof_document_url: document.getElementById('tx-proof-url').value.trim() || null,
+        certificate_url: document.getElementById('tx-cert-url').value.trim() || null,
+        gateway_reference: document.getElementById('tx-gateway-ref').value.trim() || null,
+        webhook_event_id: document.getElementById('tx-webhook-event').value.trim() || null,
+        notes: document.getElementById('tx-notes').value.trim() || null,
+        updated_at: new Date().toISOString()
+      };
+      try {
+        if (id) {
+          const { error } = await state.client.from('financial_transactions').update(payload).eq('id', id);
+          if (error) throw error;
+          showToast('تم تحديث المعاملة المالية.', 'success');
+        } else {
+          payload.created_by = state.user ? state.user.id : null;
+          const { error } = await state.client.from('financial_transactions').insert(payload);
+          if (error) throw error;
+          showToast('تمت إضافة المعاملة المالية.', 'success');
+        }
+        closeModal('modal-transaction');
+        await loadAdminFinance();
+      } catch (err) {
+        showToast('فشل الحفظ: ' + translateError(err), 'error');
+      }
+    }
+    async function deleteTransaction(id) {
+      const ok = await askConfirm('هل أنت متأكد من حذف هذه المعاملة المالية؟');
+      if (!ok) return;
+      try {
+        const { error } = await state.client.from('financial_transactions').delete().eq('id', id);
+        if (error) throw error;
+        showToast('تم حذف المعاملة.', 'success');
+        await loadAdminFinance();
+      } catch (err) {
+        showToast(translateError(err), 'error');
+      }
+    }
 
-  IF v_is_collab THEN
-    UPDATE public.collaborators
-    SET user_id = NEW.id, status = 'active', updated_at = now()
-    WHERE lower(email) = lower(NEW.email);
-  END IF;
-
-  RETURN NEW;
-END;
-$$;
-
-DROP TRIGGER IF EXISTS on_auth_user_created_platform ON auth.users;
-CREATE TRIGGER on_auth_user_created_platform
-  AFTER INSERT ON auth.users
-  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user_setup();
-
--- ============================================================================
--- 9) تفعيل RLS وسياسات الحماية على كافة الجداول
--- ============================================================================
-
-ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.service_requests ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.collaborators ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.project_gallery ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.payment_methods_meta ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.financial_transactions ENABLE ROW LEVEL SECURITY;
-
--- سياسات profiles
-DROP POLICY IF EXISTS "Users read own profile or admin reads all" ON public.profiles;
-CREATE POLICY "Users read own profile or admin reads all" ON public.profiles
-  FOR SELECT USING (id = auth.uid() OR public.get_my_role() = 'admin');
-
-DROP POLICY IF EXISTS "Admin updates profiles" ON public.profiles;
-CREATE POLICY "Admin updates profiles" ON public.profiles
-  FOR UPDATE USING (public.get_my_role() = 'admin');
-
--- سياسات service_requests (مقيدة عن الزوار، ومفتوحة للفريق المصرح له وصاحب الطلب)
-DROP POLICY IF EXISTS "Staff manage requests" ON public.service_requests;
-CREATE POLICY "Staff manage requests" ON public.service_requests
-  FOR ALL USING (public.has_staff_permission('manage_requests'))
-  WITH CHECK (public.has_staff_permission('manage_requests'));
-
-DROP POLICY IF EXISTS "Client reads own requests" ON public.service_requests;
-CREATE POLICY "Client reads own requests" ON public.service_requests
-  FOR SELECT USING (user_id = auth.uid());
-
--- سياسات company_settings
-DROP POLICY IF EXISTS "Public read company settings" ON public.company_settings;
-CREATE POLICY "Public read company settings" ON public.company_settings
-  FOR SELECT USING (true);
-
-DROP POLICY IF EXISTS "Admin or permitted manage company settings" ON public.company_settings;
-CREATE POLICY "Admin or permitted manage company settings" ON public.company_settings
-  FOR ALL USING (public.has_staff_permission('manage_company'))
-  WITH CHECK (public.has_staff_permission('manage_company'));
-
--- سياسات collaborators
-DROP POLICY IF EXISTS "Admin or permitted manage collaborators" ON public.collaborators;
-CREATE POLICY "Admin or permitted manage collaborators" ON public.collaborators
-  FOR ALL USING (public.has_staff_permission('manage_team'))
-  WITH CHECK (public.has_staff_permission('manage_team'));
-
-DROP POLICY IF EXISTS "Collaborator read self" ON public.collaborators;
-CREATE POLICY "Collaborator read self" ON public.collaborators
-  FOR SELECT USING (user_id = auth.uid());
-
--- سياسات project_gallery
-DROP POLICY IF EXISTS "Public read visible gallery" ON public.project_gallery;
-CREATE POLICY "Public read visible gallery" ON public.project_gallery
-  FOR SELECT USING (is_visible = true OR public.has_staff_permission('manage_gallery'));
-
-DROP POLICY IF EXISTS "Staff manage gallery" ON public.project_gallery;
-CREATE POLICY "Staff manage gallery" ON public.project_gallery
-  FOR ALL USING (public.has_staff_permission('manage_gallery'))
-  WITH CHECK (public.has_staff_permission('manage_gallery'));
-
--- سياسات payment_methods_meta (للمدير أو من لديه صلاحية manage_finance فقط)
-DROP POLICY IF EXISTS "Finance staff manage payment methods" ON public.payment_methods_meta;
-CREATE POLICY "Finance staff manage payment methods" ON public.payment_methods_meta
-  FOR ALL USING (public.has_staff_permission('manage_finance'))
-  WITH CHECK (public.has_staff_permission('manage_finance'));
-
--- سياسات financial_transactions
-DROP POLICY IF EXISTS "Finance staff view transactions" ON public.financial_transactions;
-CREATE POLICY "Finance staff view transactions" ON public.financial_transactions
-  FOR SELECT USING (public.has_staff_permission('view_finance') OR public.has_staff_permission('manage_finance'));
-
-DROP POLICY IF EXISTS "Finance staff write transactions" ON public.financial_transactions;
-CREATE POLICY "Finance staff write transactions" ON public.financial_transactions
-  FOR ALL USING (public.has_staff_permission('manage_finance'))
-  WITH CHECK (public.has_staff_permission('manage_finance'));
-
-DROP POLICY IF EXISTS "Client read own transaction" ON public.financial_transactions;
-CREATE POLICY "Client read own transaction" ON public.financial_transactions
-  FOR SELECT USING (
-    EXISTS (
-      SELECT 1 FROM public.service_requests sr
-      WHERE sr.id = request_id AND sr.user_id = auth.uid()
-    )
-  );
-
--- ============================================================================
--- 10) حاويات التخزين الآمنة (Storage Buckets) للوثائق وصور المشاريع
--- ============================================================================
-
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('accreditations', 'accreditations', true)
-ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('project-media', 'project-media', true)
-ON CONFLICT (id) DO NOTHING;
-
-DROP POLICY IF EXISTS "Public read storage files" ON storage.objects;
-CREATE POLICY "Public read storage files" ON storage.objects
-  FOR SELECT USING (bucket_id IN ('accreditations', 'project-media'));
-
-DROP POLICY IF EXISTS "Staff upload storage files" ON storage.objects;
-CREATE POLICY "Staff upload storage files" ON storage.objects
-  FOR INSERT WITH CHECK (
-    bucket_id IN ('accreditations', 'project-media') AND public.is_staff()
-  );
-
-DROP POLICY IF EXISTS "Staff delete storage files" ON storage.objects;
-CREATE POLICY "Staff delete storage files" ON storage.objects
-  FOR DELETE USING (
-    bucket_id IN ('accreditations', 'project-media') AND public.is_staff()
-  );
-
--- منح صلاحيات تنفيذ الدوال للزوار والمسجلين
-GRANT EXECUTE ON FUNCTION public.submit_service_request(TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.verify_service_request(TEXT) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.get_my_access_context() TO authenticated;
-
--- ترقية حساب المدير مباشرة
-UPDATE public.profiles SET role = 'admin', is_active = true WHERE lower(email) = lower('Kaddourbellalia31@gmail.com');
+    // =========================================================================
+    // 14. BOOTSTRAP
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      syncWorkTypeInput();
+      await initSupabase();
+    });
+  </script>
+</body>
+</html>
