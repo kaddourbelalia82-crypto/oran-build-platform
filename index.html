@@ -1,187 +1,411 @@
-<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>منصة أشغال البناء - وهران</title>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <style>
-    body { font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 16px; background: #f4f6f8; color: #1f2937; }
-    .box { max-width: 640px; margin: 0 auto 20px; background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
-    h1, h2 { margin-top: 0; color: #0f172a; }
-    label { display: block; margin: 10px 0 4px; font-weight: bold; }
-    input, select, textarea, button { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; }
-    button { background: #16a34a; color: #fff; border: none; font-weight: bold; margin-top: 14px; cursor: pointer; }
-    button:disabled { background: #94a3b8; }
-    .status { padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 14px; }
-    .ok { background: #dcfce7; color: #166534; }
-    .err { background: #fee2e2; color: #991b1b; }
-    .req-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-top: 10px; background: #f8fafc; }
-    .row { display: flex; gap: 8px; }
-    .row > * { flex: 1; }
-  </style>
-</head>
-<body>
+-- ============================================================================
+-- منصة الأشغال والمقاولات - تهيئة قاعدة البيانات والصلاحيات والأمان (RLS)
+-- ============================================================================
 
-  <div class="box">
-    <h1>منصة أشغال البناء — وهران</h1>
-    <p>بناء، خرسانة، تسقيف، سيراميك، وصرف صحي — بيانات حقيقية محفوظة على السحابة.</p>
-    <div id="dbStatus" class="status">جاري التحقق من الاتصال بقاعدة البيانات...</div>
-  </div>
+-- 1) تحديث جدول profiles الموجود دون حذفه
+ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS email TEXT,
+  ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'client',
+  ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
-  <div class="box">
-    <h2>إرسال طلب أشغال جديد</h2>
-    <form id="requestForm">
-      <label for="clientName">الاسم الكامل</label>
-      <input id="clientName" type="text" required placeholder="مثال: قدور بلعالية" />
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'profiles_role_check'
+  ) THEN
+    ALTER TABLE public.profiles
+      ADD CONSTRAINT profiles_role_check CHECK (role IN ('client', 'collaborator', 'admin'));
+  END IF;
+END $$;
 
-      <label for="phone">رقم الهاتف</label>
-      <input id="phone" type="tel" required placeholder="05 / 06 / 07..." />
+-- 2) تحديث جدول service_requests الموجود ليطابق كافة حقول الواجهة والإدارة
+ALTER TABLE public.service_requests
+  ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS client_name TEXT,
+  ADD COLUMN IF NOT EXISTS country_city TEXT,
+  ADD COLUMN IF NOT EXISTS work_type TEXT,
+  ADD COLUMN IF NOT EXISTS phone TEXT,
+  ADD COLUMN IF NOT EXISTS details TEXT,
+  ADD COLUMN IF NOT EXISTS work_status TEXT NOT NULL DEFAULT 'pending',
+  ADD COLUMN IF NOT EXISTS assigned_collaborator UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS estimated_budget NUMERIC(14,2),
+  ADD COLUMN IF NOT EXISTS verification_code TEXT UNIQUE DEFAULT ('REQ-' || upper(substr(md5(random()::text || clock_timestamp()::text), 1, 8))),
+  ADD COLUMN IF NOT EXISTS payment_share_url TEXT,
+  ADD COLUMN IF NOT EXISTS admin_notes TEXT,
+  ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 
-      <label for="location">الحي أو المنطقة في وهران</label>
-      <input id="location" type="text" required placeholder="مثال: بن عربة، مسرغين، عين البيضة..." />
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conname = 'service_requests_work_status_check'
+  ) THEN
+    ALTER TABLE public.service_requests
+      ADD CONSTRAINT service_requests_work_status_check
+      CHECK (work_status IN ('pending', 'reviewing', 'in_progress', 'completed', 'cancelled'));
+  END IF;
+END $$;
 
-      <label for="serviceType">نوع الأشغال</label>
-      <select id="serviceType" required>
-        <option value="بناء جدران ومصاريف">بناء جدران ومصاريف</option>
-        <option value="أشغال خرسانة وتدعيم">أشغال خرسانة وتدعيم</option>
-        <option value="تسقيف بالخشب أو الخرسانة">تسقيف بالخشب أو الخرسانة</option>
-        <option value="تركيب السيراميك">تركيب السيراميك</option>
-        <option value="قنوات الصرف الصحي">قنوات الصرف الصحي</option>
-      </select>
+-- 3) جدول إعدادات الشركة والاعتماد والروابط الخارجية الإضافية
+CREATE TABLE IF NOT EXISTS public.company_settings (
+  id INTEGER PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  platform_title TEXT NOT NULL DEFAULT 'منصة الأشغال والمقاولات',
+  platform_subtitle TEXT NOT NULL DEFAULT 'إدارة مشاريع البناء، المقاولات، والمتابعة الميدانية',
+  registration_number TEXT,
+  accreditation_doc_url TEXT,
+  public_verification_url TEXT,
+  official_contact_email TEXT,
+  official_contact_phone TEXT,
+  custom_external_links JSONB NOT NULL DEFAULT '[]'::jsonb,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-      <label for="description">تفاصيل الأشغال المطلوبة</label>
-      <textarea id="description" rows="3" required placeholder="اذكر المساحة التقريبية أو طبيعة العمل باختصار..."></textarea>
+INSERT INTO public.company_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
 
-      <button id="submitBtn" type="submit">إرسال الطلب إلى قاعدة البيانات</button>
-      <div id="formMsg"></div>
-    </form>
-  </div>
+-- 4) جدول المتعاونين وأدوارهم وصلاحياتهم التفصيلية
+CREATE TABLE IF NOT EXISTS public.collaborators (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email TEXT NOT NULL UNIQUE,
+  user_id UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  role_title TEXT NOT NULL DEFAULT 'engineer' CHECK (role_title IN ('manager', 'engineer', 'accountant', 'viewer')),
+  permissions JSONB NOT NULL DEFAULT '{"manage_requests": true, "manage_gallery": false, "view_finance": false, "manage_finance": false, "manage_team": false, "manage_company": false}'::jsonb,
+  status TEXT NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'active', 'suspended')),
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-  <div class="box">
-    <h2>متابعة الطلبات (للحسابات المسجلة)</h2>
-    <p>سجّل الدخول بحسابك في المنصة لعرض الطلبات المحفوظة في قاعدة البيانات:</p>
-    <div class="row">
-      <input id="authEmail" type="email" placeholder="البريد الإلكتروني" />
-      <input id="authPassword" type="password" placeholder="كلمة المرور" />
-    </div>
-    <div class="row">
-      <button id="loginBtn" type="button">تسجيل الدخول</button>
-      <button id="signupBtn" type="button" style="background:#0284c7;">إنشاء حساب جديد</button>
-    </div>
-    <div id="authMsg"></div>
-    <div id="requestsList"></div>
-  </div>
+-- 5) جدول معرض صور مشاريع البناء وبناء السكنات
+CREATE TABLE IF NOT EXISTS public.project_gallery (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'بناء سكنات',
+  image_url TEXT NOT NULL,
+  description TEXT,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_visible BOOLEAN NOT NULL DEFAULT true,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-  <script>
-    const SUPABASE_URL = "https://liqexqpjwhvyqquytzgs.supabase.co";
-    const SUPABASE_KEY = "sb_publishable_X4-UHmVDLFG-WIWByJsbgw_1wZEP0mZ";
-    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+-- 6) جدول تهيئة وسائل الدفع والتعامل المالي الحقيقي (بيانات وصفية آمنة فقط - بدون أرقام بطاقات كاملة أو CVV)
+CREATE TABLE IF NOT EXISTS public.payment_methods_meta (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  provider TEXT NOT NULL CHECK (provider IN ('chargily_cib_edahabia', 'stripe_card', 'bank_transfer_ccp', 'custom_webhook_gateway')),
+  label TEXT NOT NULL,
+  masked_last4 TEXT CHECK (masked_last4 IS NULL OR masked_last4 ~ '^[0-9]{4}$'),
+  gateway_merchant_ref TEXT,
+  checkout_endpoint_url TEXT,
+  webhook_endpoint_url TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT false,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-    const dbStatus = document.getElementById("dbStatus");
-    const requestForm = document.getElementById("requestForm");
-    const submitBtn = document.getElementById("submitBtn");
-    const formMsg = document.getElementById("formMsg");
-    const authMsg = document.getElementById("authMsg");
-    const requestsList = document.getElementById("requestsList");
+-- 7) جدول المعاملات المالية، روابط الدفع/الشاك، وثائق الاعتماد/الإثبات، والـ Webhook
+CREATE TABLE IF NOT EXISTS public.financial_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  request_id UUID REFERENCES public.service_requests(id) ON DELETE SET NULL,
+  payment_method_id UUID REFERENCES public.payment_methods_meta(id) ON DELETE SET NULL,
+  amount NUMERIC(14,2) NOT NULL DEFAULT 0 CHECK (amount >= 0),
+  currency TEXT NOT NULL DEFAULT 'DZD',
+  checkout_or_check_url TEXT,
+  proof_document_url TEXT,
+  certificate_url TEXT,
+  gateway_reference TEXT,
+  webhook_event_id TEXT UNIQUE,
+  status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'awaiting_payment', 'pending_verification', 'paid', 'failed', 'refunded')),
+  notes TEXT,
+  created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 
-    function showMessage(el, text, isOk) {
-      el.innerHTML = `<div class="status ${isOk ? "ok" : "err"}">${text}</div>`;
-    }
+-- ============================================================================
+-- 8) الدوال الأمنية المساعدة (SECURITY DEFINER لمنع تعارض RLS)
+-- ============================================================================
 
-    async function checkConnection() {
-      const { error } = await sb.from("service_requests").select("id").limit(1);
-      if (error && error.code !== "42501") {
-        dbStatus.className = "status err";
-        dbStatus.textContent = "تعذر الاتصال بقاعدة البيانات: " + error.message;
-      } else {
-        dbStatus.className = "status ok";
-        dbStatus.textContent = "متصل مباشرة بقاعدة بيانات Supabase السحابية.";
-      }
-    }
+CREATE OR REPLACE FUNCTION public.get_my_role()
+RETURNS TEXT
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT COALESCE(
+    (SELECT role FROM public.profiles WHERE id = auth.uid() AND is_active = true LIMIT 1),
+    'anon'
+  );
+$$;
 
-    requestForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      submitBtn.disabled = true;
-      formMsg.innerHTML = "";
+CREATE OR REPLACE FUNCTION public.is_staff()
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT public.get_my_role() IN ('admin', 'collaborator');
+$$;
 
-      const payload = {
-        client_name: document.getElementById("clientName").value.trim(),
-        phone: document.getElementById("phone").value.trim(),
-        location: document.getElementById("location").value.trim(),
-        service_type: document.getElementById("serviceType").value,
-        description: document.getElementById("description").value.trim(),
-        status: "new"
-      };
+CREATE OR REPLACE FUNCTION public.has_staff_permission(perm_key TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT CASE
+    WHEN public.get_my_role() = 'admin' THEN true
+    WHEN public.get_my_role() = 'collaborator' THEN COALESCE(
+      (
+        SELECT (c.permissions ->> perm_key)::boolean
+        FROM public.collaborators c
+        WHERE c.user_id = auth.uid() AND c.status = 'active'
+        LIMIT 1
+      ),
+      false
+    )
+    ELSE false
+  END;
+$$;
 
-      const { error } = await sb.from("service_requests").insert([payload]);
-      submitBtn.disabled = false;
+-- دالة إرجاع صلاحيات المستخدم الحالي للواجهة
+CREATE OR REPLACE FUNCTION public.get_my_access_context()
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object(
+    'role', public.get_my_role(),
+    'permissions', CASE
+      WHEN public.get_my_role() = 'admin' THEN
+        '{"manage_requests":true,"manage_gallery":true,"view_finance":true,"manage_finance":true,"manage_team":true,"manage_company":true}'::jsonb
+      WHEN public.get_my_role() = 'collaborator' THEN COALESCE(
+        (SELECT c.permissions FROM public.collaborators c WHERE c.user_id = auth.uid() AND c.status = 'active' LIMIT 1),
+        '{}'::jsonb
+      )
+      ELSE '{}'::jsonb
+    END
+  );
+$$;
 
-      if (error) {
-        showMessage(formMsg, "حدث خطأ أثناء حفظ الطلب: " + error.message, false);
-      } else {
-        showMessage(formMsg, "تم حفظ طلبك بنجاح في قاعدة البيانات السحابية.", true);
-        requestForm.reset();
-        loadRequestsIfLoggedIn();
-      }
-    });
+-- دالة آمنة لإرسال طلب من الزوار وإرجاع رمز المتابعة دون كشف بيانات الجدول للعموم
+CREATE OR REPLACE FUNCTION public.submit_service_request(
+  p_client_name TEXT,
+  p_country_city TEXT,
+  p_work_type TEXT,
+  p_phone TEXT,
+  p_details TEXT
+)
+RETURNS JSONB
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_code TEXT;
+  v_id UUID;
+BEGIN
+  INSERT INTO public.service_requests (
+    user_id, client_name, country_city, work_type, phone, details, work_status
+  ) VALUES (
+    auth.uid(),
+    trim(p_client_name),
+    trim(p_country_city),
+    trim(p_work_type),
+    trim(p_phone),
+    trim(p_details),
+    'pending'
+  )
+  RETURNING id, verification_code INTO v_id, v_code;
 
-    async function loadRequestsIfLoggedIn() {
-      const { data: { session } } = await sb.auth.getSession();
-      if (!session) {
-        requestsList.innerHTML = "";
-        return;
-      }
+  RETURN jsonb_build_object('id', v_id, 'verification_code', v_code);
+END;
+$$;
 
-      const { data, error } = await sb
-        .from("service_requests")
-        .select("*")
-        .order("created_at", { ascending: false });
+-- دالة آمنة للتحقق من حالة الطلب أو رابط الدفع برمز المتابعة فقط (دون كشف أرقام الهواتف)
+CREATE OR REPLACE FUNCTION public.verify_service_request(p_code TEXT)
+RETURNS JSONB
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT jsonb_build_object(
+    'verification_code', sr.verification_code,
+    'work_type', sr.work_type,
+    'country_city', sr.country_city,
+    'work_status', sr.work_status,
+    'payment_share_url', sr.payment_share_url,
+    'created_at', sr.created_at
+  )
+  FROM public.service_requests sr
+  WHERE upper(sr.verification_code) = upper(trim(p_code))
+  LIMIT 1;
+$$;
 
-      if (error) {
-        requestsList.innerHTML = `<div class="status err">تعذر جلب الطلبات: ${error.message}</div>`;
-        return;
-      }
+-- دالة وتريغر لربط أي مستخدم جديد بجدول profiles والمتعاونين تلقائياً عند التسجيل
+CREATE OR REPLACE FUNCTION public.handle_new_user_setup()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_is_collab BOOLEAN;
+BEGIN
+  SELECT EXISTS (
+    SELECT 1 FROM public.collaborators
+    WHERE lower(email) = lower(NEW.email) AND status <> 'suspended'
+  ) INTO v_is_collab;
 
-      if (!data || data.length === 0) {
-        requestsList.innerHTML = `<p>لا توجد طلبات مسجلة حالياً في قاعدة البيانات.</p>`;
-        return;
-      }
+  INSERT INTO public.profiles (id, email, role, is_active)
+  VALUES (
+    NEW.id,
+    NEW.email,
+    CASE WHEN v_is_collab THEN 'collaborator' ELSE 'client' END,
+    true
+  )
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email,
+    role = CASE WHEN v_is_collab AND public.profiles.role <> 'admin' THEN 'collaborator' ELSE public.profiles.role END;
 
-      requestsList.innerHTML = data.map(r => `
-        <div class="req-card">
-          <strong>${r.service_type}</strong> — <span>${r.location}</span><br/>
-          <small>الزبون: ${r.client_name} | الهاتف: ${r.phone} | الحالة: ${r.status}</small>
-          <p style="margin:6px 0 0;">${r.description}</p>
-        </div>
-      `).join("");
-    }
+  IF v_is_collab THEN
+    UPDATE public.collaborators
+    SET user_id = NEW.id, status = 'active', updated_at = now()
+    WHERE lower(email) = lower(NEW.email);
+  END IF;
 
-    document.getElementById("loginBtn").addEventListener("click", async () => {
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const { error } = await sb.auth.signInWithPassword({ email, password });
-      if (error) {
-        showMessage(authMsg, "فشل تسجيل الدخول: " + error.message, false);
-      } else {
-        showMessage(authMsg, "تم تسجيل الدخول بنجاح.", true);
-        loadRequestsIfLoggedIn();
-      }
-    });
+  RETURN NEW;
+END;
+$$;
 
-    document.getElementById("signupBtn").addEventListener("click", async () => {
-      const email = document.getElementById("authEmail").value.trim();
-      const password = document.getElementById("authPassword").value;
-      const { error } = await sb.auth.signUp({ email, password });
-      if (error) {
-        showMessage(authMsg, "تعذر إنشاء الحساب: " + error.message, false);
-      } else {
-        showMessage(authMsg, "تم إرسال طلب إنشاء الحساب. راجع بريدك الإلكتروني لتأكيد الحساب إذا طُلب منك ذلك.", true);
-      }
-    });
+DROP TRIGGER IF EXISTS on_auth_user_created_platform ON auth.users;
+CREATE TRIGGER on_auth_user_created_platform
+  AFTER INSERT ON auth.users
+  FOR EACH ROW EXECUTE FUNCTION public.handle_new_user_setup();
 
-    checkConnection();
-    loadRequestsIfLoggedIn();
-  </script>
-</body>
-</html>
+-- ============================================================================
+-- 9) تفعيل RLS وسياسات الحماية على كافة الجداول
+-- ============================================================================
+
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.service_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.company_settings ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.collaborators ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_gallery ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.payment_methods_meta ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.financial_transactions ENABLE ROW LEVEL SECURITY;
+
+-- سياسات profiles
+DROP POLICY IF EXISTS "Users read own profile or admin reads all" ON public.profiles;
+CREATE POLICY "Users read own profile or admin reads all" ON public.profiles
+  FOR SELECT USING (id = auth.uid() OR public.get_my_role() = 'admin');
+
+DROP POLICY IF EXISTS "Admin updates profiles" ON public.profiles;
+CREATE POLICY "Admin updates profiles" ON public.profiles
+  FOR UPDATE USING (public.get_my_role() = 'admin');
+
+-- سياسات service_requests (مقيدة عن الزوار، ومفتوحة للفريق المصرح له وصاحب الطلب)
+DROP POLICY IF EXISTS "Staff manage requests" ON public.service_requests;
+CREATE POLICY "Staff manage requests" ON public.service_requests
+  FOR ALL USING (public.has_staff_permission('manage_requests'))
+  WITH CHECK (public.has_staff_permission('manage_requests'));
+
+DROP POLICY IF EXISTS "Client reads own requests" ON public.service_requests;
+CREATE POLICY "Client reads own requests" ON public.service_requests
+  FOR SELECT USING (user_id = auth.uid());
+
+-- سياسات company_settings
+DROP POLICY IF EXISTS "Public read company settings" ON public.company_settings;
+CREATE POLICY "Public read company settings" ON public.company_settings
+  FOR SELECT USING (true);
+
+DROP POLICY IF EXISTS "Admin or permitted manage company settings" ON public.company_settings;
+CREATE POLICY "Admin or permitted manage company settings" ON public.company_settings
+  FOR ALL USING (public.has_staff_permission('manage_company'))
+  WITH CHECK (public.has_staff_permission('manage_company'));
+
+-- سياسات collaborators
+DROP POLICY IF EXISTS "Admin or permitted manage collaborators" ON public.collaborators;
+CREATE POLICY "Admin or permitted manage collaborators" ON public.collaborators
+  FOR ALL USING (public.has_staff_permission('manage_team'))
+  WITH CHECK (public.has_staff_permission('manage_team'));
+
+DROP POLICY IF EXISTS "Collaborator read self" ON public.collaborators;
+CREATE POLICY "Collaborator read self" ON public.collaborators
+  FOR SELECT USING (user_id = auth.uid());
+
+-- سياسات project_gallery
+DROP POLICY IF EXISTS "Public read visible gallery" ON public.project_gallery;
+CREATE POLICY "Public read visible gallery" ON public.project_gallery
+  FOR SELECT USING (is_visible = true OR public.has_staff_permission('manage_gallery'));
+
+DROP POLICY IF EXISTS "Staff manage gallery" ON public.project_gallery;
+CREATE POLICY "Staff manage gallery" ON public.project_gallery
+  FOR ALL USING (public.has_staff_permission('manage_gallery'))
+  WITH CHECK (public.has_staff_permission('manage_gallery'));
+
+-- سياسات payment_methods_meta (للمدير أو من لديه صلاحية manage_finance فقط)
+DROP POLICY IF EXISTS "Finance staff manage payment methods" ON public.payment_methods_meta;
+CREATE POLICY "Finance staff manage payment methods" ON public.payment_methods_meta
+  FOR ALL USING (public.has_staff_permission('manage_finance'))
+  WITH CHECK (public.has_staff_permission('manage_finance'));
+
+-- سياسات financial_transactions
+DROP POLICY IF EXISTS "Finance staff view transactions" ON public.financial_transactions;
+CREATE POLICY "Finance staff view transactions" ON public.financial_transactions
+  FOR SELECT USING (public.has_staff_permission('view_finance') OR public.has_staff_permission('manage_finance'));
+
+DROP POLICY IF EXISTS "Finance staff write transactions" ON public.financial_transactions;
+CREATE POLICY "Finance staff write transactions" ON public.financial_transactions
+  FOR ALL USING (public.has_staff_permission('manage_finance'))
+  WITH CHECK (public.has_staff_permission('manage_finance'));
+
+DROP POLICY IF EXISTS "Client read own transaction" ON public.financial_transactions;
+CREATE POLICY "Client read own transaction" ON public.financial_transactions
+  FOR SELECT USING (
+    EXISTS (
+      SELECT 1 FROM public.service_requests sr
+      WHERE sr.id = request_id AND sr.user_id = auth.uid()
+    )
+  );
+
+-- ============================================================================
+-- 10) حاويات التخزين الآمنة (Storage Buckets) للوثائق وصور المشاريع
+-- ============================================================================
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('accreditations', 'accreditations', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('project-media', 'project-media', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Public read storage files" ON storage.objects;
+CREATE POLICY "Public read storage files" ON storage.objects
+  FOR SELECT USING (bucket_id IN ('accreditations', 'project-media'));
+
+DROP POLICY IF EXISTS "Staff upload storage files" ON storage.objects;
+CREATE POLICY "Staff upload storage files" ON storage.objects
+  FOR INSERT WITH CHECK (
+    bucket_id IN ('accreditations', 'project-media') AND public.is_staff()
+  );
+
+DROP POLICY IF EXISTS "Staff delete storage files" ON storage.objects;
+CREATE POLICY "Staff delete storage files" ON storage.objects
+  FOR DELETE USING (
+    bucket_id IN ('accreditations', 'project-media') AND public.is_staff()
+  );
+
+-- منح صلاحيات تنفيذ الدوال للزوار والمسجلين
+GRANT EXECUTE ON FUNCTION public.submit_service_request(TEXT, TEXT, TEXT, TEXT, TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.verify_service_request(TEXT) TO anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.get_my_access_context() TO authenticated;
+
+-- ترقية حساب المدير مباشرة
+UPDATE public.profiles SET role = 'admin', is_active = true WHERE lower(email) = lower('Kaddourbellalia31@gmail.com');
