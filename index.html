@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>منصة أشغال البناء - وهران</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { font-family: Tahoma, Arial, sans-serif; margin: 0; padding: 16px; background: #f4f6f8; color: #1f2937; }
+    .box { max-width: 640px; margin: 0 auto 20px; background: #fff; padding: 18px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+    h1, h2 { margin-top: 0; color: #0f172a; }
+    label { display: block; margin: 10px 0 4px; font-weight: bold; }
+    input, select, textarea, button { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 15px; box-sizing: border-box; }
+    button { background: #16a34a; color: #fff; border: none; font-weight: bold; margin-top: 14px; cursor: pointer; }
+    button:disabled { background: #94a3b8; }
+    .status { padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 14px; }
+    .ok { background: #dcfce7; color: #166534; }
+    .err { background: #fee2e2; color: #991b1b; }
+    .req-card { border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin-top: 10px; background: #f8fafc; }
+    .row { display: flex; gap: 8px; }
+    .row > * { flex: 1; }
+  </style>
+</head>
+<body>
+
+  <div class="box">
+    <h1>منصة أشغال البناء — وهران</h1>
+    <p>بناء، خرسانة، تسقيف، سيراميك، وصرف صحي — بيانات حقيقية محفوظة على السحابة.</p>
+    <div id="dbStatus" class="status">جاري التحقق من الاتصال بقاعدة البيانات...</div>
+  </div>
+
+  <div class="box">
+    <h2>إرسال طلب أشغال جديد</h2>
+    <form id="requestForm">
+      <label for="clientName">الاسم الكامل</label>
+      <input id="clientName" type="text" required placeholder="مثال: قدور بلعالية" />
+
+      <label for="phone">رقم الهاتف</label>
+      <input id="phone" type="tel" required placeholder="05 / 06 / 07..." />
+
+      <label for="location">الحي أو المنطقة في وهران</label>
+      <input id="location" type="text" required placeholder="مثال: بن عربة، مسرغين، عين البيضة..." />
+
+      <label for="serviceType">نوع الأشغال</label>
+      <select id="serviceType" required>
+        <option value="بناء جدران ومصاريف">بناء جدران ومصاريف</option>
+        <option value="أشغال خرسانة وتدعيم">أشغال خرسانة وتدعيم</option>
+        <option value="تسقيف بالخشب أو الخرسانة">تسقيف بالخشب أو الخرسانة</option>
+        <option value="تركيب السيراميك">تركيب السيراميك</option>
+        <option value="قنوات الصرف الصحي">قنوات الصرف الصحي</option>
+      </select>
+
+      <label for="description">تفاصيل الأشغال المطلوبة</label>
+      <textarea id="description" rows="3" required placeholder="اذكر المساحة التقريبية أو طبيعة العمل باختصار..."></textarea>
+
+      <button id="submitBtn" type="submit">إرسال الطلب إلى قاعدة البيانات</button>
+      <div id="formMsg"></div>
+    </form>
+  </div>
+
+  <div class="box">
+    <h2>متابعة الطلبات (للحسابات المسجلة)</h2>
+    <p>سجّل الدخول بحسابك في المنصة لعرض الطلبات المحفوظة في قاعدة البيانات:</p>
+    <div class="row">
+      <input id="authEmail" type="email" placeholder="البريد الإلكتروني" />
+      <input id="authPassword" type="password" placeholder="كلمة المرور" />
+    </div>
+    <div class="row">
+      <button id="loginBtn" type="button">تسجيل الدخول</button>
+      <button id="signupBtn" type="button" style="background:#0284c7;">إنشاء حساب جديد</button>
+    </div>
+    <div id="authMsg"></div>
+    <div id="requestsList"></div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://liqexqpjwhvyqquytzgs.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_X4-UHmVDLFG-WIWByJsbgw_1wZEP0mZ";
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const dbStatus = document.getElementById("dbStatus");
+    const requestForm = document.getElementById("requestForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const formMsg = document.getElementById("formMsg");
+    const authMsg = document.getElementById("authMsg");
+    const requestsList = document.getElementById("requestsList");
+
+    function showMessage(el, text, isOk) {
+      el.innerHTML = `<div class="status ${isOk ? "ok" : "err"}">${text}</div>`;
+    }
+
+    async function checkConnection() {
+      const { error } = await sb.from("service_requests").select("id").limit(1);
+      if (error && error.code !== "42501") {
+        dbStatus.className = "status err";
+        dbStatus.textContent = "تعذر الاتصال بقاعدة البيانات: " + error.message;
+      } else {
+        dbStatus.className = "status ok";
+        dbStatus.textContent = "متصل مباشرة بقاعدة بيانات Supabase السحابية.";
+      }
+    }
+
+    requestForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      formMsg.innerHTML = "";
+
+      const payload = {
+        client_name: document.getElementById("clientName").value.trim(),
+        phone: document.getElementById("phone").value.trim(),
+        location: document.getElementById("location").value.trim(),
+        service_type: document.getElementById("serviceType").value,
+        description: document.getElementById("description").value.trim(),
+        status: "new"
+      };
+
+      const { error } = await sb.from("service_requests").insert([payload]);
+      submitBtn.disabled = false;
+
+      if (error) {
+        showMessage(formMsg, "حدث خطأ أثناء حفظ الطلب: " + error.message, false);
+      } else {
+        showMessage(formMsg, "تم حفظ طلبك بنجاح في قاعدة البيانات السحابية.", true);
+        requestForm.reset();
+        loadRequestsIfLoggedIn();
+      }
+    });
+
+    async function loadRequestsIfLoggedIn() {
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) {
+        requestsList.innerHTML = "";
+        return;
+      }
+
+      const { data, error } = await sb
+        .from("service_requests")
+        .select("*")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        requestsList.innerHTML = `<div class="status err">تعذر جلب الطلبات: ${error.message}</div>`;
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        requestsList.innerHTML = `<p>لا توجد طلبات مسجلة حالياً في قاعدة البيانات.</p>`;
+        return;
+      }
+
+      requestsList.innerHTML = data.map(r => `
+        <div class="req-card">
+          <strong>${r.service_type}</strong> — <span>${r.location}</span><br/>
+          <small>الزبون: ${r.client_name} | الهاتف: ${r.phone} | الحالة: ${r.status}</small>
+          <p style="margin:6px 0 0;">${r.description}</p>
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("loginBtn").addEventListener("click", async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        showMessage(authMsg, "فشل تسجيل الدخول: " + error.message, false);
+      } else {
+        showMessage(authMsg, "تم تسجيل الدخول بنجاح.", true);
+        loadRequestsIfLoggedIn();
+      }
+    });
+
+    document.getElementById("signupBtn").addEventListener("click", async () => {
+      const email = document.getElementById("authEmail").value.trim();
+      const password = document.getElementById("authPassword").value;
+      const { error } = await sb.auth.signUp({ email, password });
+      if (error) {
+        showMessage(authMsg, "تعذر إنشاء الحساب: " + error.message, false);
+      } else {
+        showMessage(authMsg, "تم إرسال طلب إنشاء الحساب. راجع بريدك الإلكتروني لتأكيد الحساب إذا طُلب منك ذلك.", true);
+      }
+    });
+
+    checkConnection();
+    loadRequestsIfLoggedIn();
+  </script>
+</body>
+</html>
